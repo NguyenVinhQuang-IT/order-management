@@ -33,8 +33,8 @@ export function LoginScreen() {
   return (
     <div className="dark relative min-h-svh bg-background text-foreground">
       <PageBackdrop />
-      <div className="relative mx-auto flex min-h-svh max-w-[1440px] items-stretch p-4 md:p-10 lg:p-16">
-        <div className="relative grid w-full grid-cols-1 overflow-hidden rounded-3xl border border-border bg-card shadow-2xl shadow-foreground/10 lg:grid-cols-[1fr_minmax(440px,560px)]">
+      <div className="relative mx-auto flex min-h-svh max-w-360 items-stretch p-4 md:p-10 lg:p-16">
+        <div className="relative grid w-full grid-cols-1 overflow-hidden rounded-3xl bg-card lg:grid-cols-[1fr_minmax(440px,560px)] ">
           <LeftPanel />
           <RightPanel />
         </div>
