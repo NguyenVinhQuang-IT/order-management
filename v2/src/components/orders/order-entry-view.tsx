@@ -15,6 +15,7 @@ import {
 import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover-state/nav-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
 import SloshGauge from "../SloshGauge";
 
@@ -188,6 +189,11 @@ export function OrderEntryView() {
       return needle.split(/\s+/).every((part) => haystack.includes(part));
     });
   }, [query, process, from, to]);
+
+  const processChips = [
+    { id: "", label: "Tất cả" },
+    ...PROCESSES.map((name) => ({ id: name, label: name })),
+  ];
 
   function selectWholeColumn(columnIndex: number) {
     if (!rows.length) return;
@@ -435,6 +441,10 @@ export function OrderEntryView() {
           </div>
         </header>
 
+        <div className="mt-4">
+          <ProcessChipRail options={processChips} value={process} onChange={setProcess} />
+        </div>
+
         <div className="mt-4 grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
           <aside className="flex flex-col gap-5 border-[#ececec] lg:sticky lg:top-4 lg:border-r lg:pr-6">
             <label className="relative block">
@@ -447,21 +457,6 @@ export function OrderEntryView() {
                 spellCheck={false}
               />
             </label>
-
-            <FilterGroup label="Công đoạn">
-              <select
-                value={process}
-                onChange={(event) => setProcess(event.target.value)}
-                className={cn(fieldClass, "w-full bg-background")}
-              >
-                <option value="">Tất cả công đoạn</option>
-                {PROCESSES.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </FilterGroup>
 
             <FilterGroup label="Từ ngày">
               <Input
@@ -482,19 +477,7 @@ export function OrderEntryView() {
               />
             </FilterGroup>
 
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-8 justify-start px-0 text-[13px] text-[#737373] hover:bg-transparent hover:text-[#171717]"
-              onClick={() => {
-                setQuery("");
-                setProcess("");
-                setFrom("");
-                setTo("");
-              }}
-            >
-              Xóa bộ lọc
-            </Button>
+
             <SloshGauge
               interactive
               showValue
@@ -511,6 +494,19 @@ export function OrderEntryView() {
               unit=" đơn"
               ariaLabel="Volume"
             />
+            {/* <Button
+              type="button"
+              variant="ghost"
+              className="h-8 justify-start px-0 text-[13px] text-[#737373] hover:bg-transparent hover:text-[#171717]"
+              onClick={() => {
+                setQuery("");
+                setProcess("");
+                setFrom("");
+                setTo("");
+              }}
+            >
+              Xóa bộ lọc
+            </Button> */}
           </aside>
 
           <section>
