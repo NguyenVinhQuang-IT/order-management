@@ -1,11 +1,11 @@
 import LiquidMetalButton from "@/components/ui/liquid-metal";
 import { Easing, motion, Transition } from "framer-motion";
-import { Home, LayoutDashboard, User, User2Icon } from "lucide-react";
+import { ClipboardList, Home, LayoutDashboard, User, User2Icon } from "lucide-react";
 
 const navItems = [
   {
-    label: <span className="flex items-center gap-2"><Home /><span>Trang chủ</span></span>,
-    href: "/",
+    label: <span className="flex items-center gap-2"><ClipboardList /><span>Nhập đơn</span></span>,
+    href: "/nhap-don",
   },
   {
     label: <span className="flex items-center gap-2"><User /><span>Số thẻ</span></span>,
@@ -19,8 +19,8 @@ const navItems = [
 
 export default function NavBar() {
   return (
-    <div className="w-full flex items-center justify-between mt-3 px-10">
-      <nav className="flex items-center justify-center border-2 rounded-lg p-1">
+    <div className="w-full flex items-center justify-between mt-3 px-10 mb-10">
+      <nav className="flex items-center justify-center">
         <ul className="flex items-center md:gap-4 gap-1 min-h-10">
           {navItems.map((item) => (
             <NavItem key={item.href} item={item} />

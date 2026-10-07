@@ -1,0 +1,799 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  createColumnHelper,
+  tableFeatures,
+  useTable,
+} from "@tanstack/react-table";
+import {
+  ClipboardListIcon,
+  MoreHorizontalIcon,
+  PlusIcon,
+  SearchIcon,
+} from "lucide-react";
+import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover-state/nav-menu";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+const PROCESSES = [
+  "Xếp bản nhận đơn",
+  "Kiểm đơn với mẫu",
+  "Phân hình thể màu, phân số lượng tem chuyển in",
+  "Lưu thông số sản phẩm",
+  "Sắp xếp seka",
+  "Làm đơn",
+  "Kiểm đơn",
+  "Gửi layout đơn sản xuất",
+  "Làm file bản nhựa",
+  "Làm layout",
+  "Làm đơn mẫu",
+  "Bù đơn",
+  "Vẽ, cắt hình giày",
+  "Lưu macro",
+  "Upload hình giày lên hệ thống",
+  "Viết code",
+  "Lưu size đối chiếu",
+  "Lưu BTW",
+  "Đơn lỗi",
+] as const;
+
+type Kind = "CO" | "PD";
+
+type OrderRow = {
+  id: string;
+  code: string;
+  kind: Kind;
+  process: string;
+  employeeId: string;
+  seconds: string;
+  enteredAt: string;
+  note: string;
+};
+
+const SAMPLE: OrderRow[] = [
+  {
+    id: "1",
+    code: "CO-24081",
+    kind: "CO",
+    process: "Làm đơn",
+    employeeId: "1024",
+    seconds: "45",
+    enteredAt: "2026-10-06T09:12:04",
+    note: "",
+  },
+  {
+    id: "2",
+    code: "CO-24092",
+    kind: "CO",
+    process: "Kiểm đơn",
+    employeeId: "1088",
+    seconds: "30",
+    enteredAt: "2026-10-06T09:40:18",
+    note: "Thiếu file in",
+  },
+  {
+    id: "3",
+    code: "PD-11820",
+    kind: "PD",
+    process: "Làm đơn",
+    employeeId: "1024",
+    seconds: "60",
+    enteredAt: "2026-10-05T16:02:41",
+    note: "",
+  },
+  {
+    id: "4",
+    code: "CO-23910",
+    kind: "CO",
+    process: "Xếp bản nhận đơn",
+    employeeId: "1102",
+    seconds: "90",
+    enteredAt: "2026-10-05T11:22:09",
+    note: "Ưu tiên sản xuất",
+  },
+  {
+    id: "5",
+    code: "PD-11844",
+    kind: "PD",
+    process: "Kiểm đơn",
+    employeeId: "1088",
+    seconds: "30",
+    enteredAt: "2026-10-04T14:18:33",
+    note: "",
+  },
+  {
+    id: "6",
+    code: "CO-23877",
+    kind: "CO",
+    process: "Làm layout",
+    employeeId: "1041",
+    seconds: "120",
+    enteredAt: "2026-10-04T08:05:12",
+    note: "Đổi size",
+  },
+];
+
+const fieldClass =
+  "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
+
+const COPY_COLUMNS = [
+  { id: "code", label: "Mã" },
+  { id: "process", label: "Công đoạn" },
+  { id: "employeeId", label: "Mã NV" },
+  { id: "seconds", label: "Giây" },
+  { id: "enteredAt", label: "Thời gian" },
+  { id: "note", label: "Ghi chú" },
+] as const;
+
+type CopyColumnId = (typeof COPY_COLUMNS)[number]["id"];
+
+type Selection = {
+  startRow: number;
+  endRow: number;
+  startCol: number;
+  endCol: number;
+};
+
+type GridAnchor = { row: number; col: number };
+
+function rangeBounds(selection: Selection) {
+  return {
+    rowMin: Math.min(selection.startRow, selection.endRow),
+    rowMax: Math.max(selection.startRow, selection.endRow),
+    colMin: Math.min(selection.startCol, selection.endCol),
+    colMax: Math.max(selection.startCol, selection.endCol),
+  };
+}
+
+const tableFeatureSet = tableFeatures({});
+const columnHelper = createColumnHelper<typeof tableFeatureSet, OrderRow>();
+
+function cellText(row: OrderRow, columnId: CopyColumnId) {
+  if (columnId === "enteredAt") return formatWhen(row.enteredAt);
+  return row[columnId] || "";
+}
+
+function formatWhen(iso: string) {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function OrderEntryView() {
+  const [query, setQuery] = useState("");
+  const [process, setProcess] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const anchorRef = useRef<GridAnchor | null>(null);
+  const dragRef = useRef<GridAnchor | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [entryOpen, setEntryOpen] = useState(false);
+  const [editing, setEditing] = useState<OrderRow | null>(null);
+  const [secondsOpen, setSecondsOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<OrderRow[] | null>(null);
+
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return SAMPLE.filter((row) => {
+      if (process && row.process !== process) return false;
+      const day = row.enteredAt.slice(0, 10);
+      if (from && day < from) return false;
+      if (to && day > to) return false;
+      if (!needle) return true;
+      const haystack = `${row.code} ${row.employeeId} ${row.note} ${row.process}`.toLowerCase();
+      return needle.split(/\s+/).every((part) => haystack.includes(part));
+    });
+  }, [query, process, from, to]);
+
+  function selectWholeColumn(columnIndex: number) {
+    if (!rows.length) return;
+    anchorRef.current = { row: 0, col: columnIndex };
+    setSelection({
+      startRow: 0,
+      endRow: rows.length - 1,
+      startCol: columnIndex,
+      endCol: columnIndex,
+    });
+  }
+
+  function beginCellSelection(rowIndex: number, columnIndex: number, shiftKey: boolean) {
+    if (shiftKey && anchorRef.current) {
+      setSelection({
+        startRow: anchorRef.current.row,
+        startCol: anchorRef.current.col,
+        endRow: rowIndex,
+        endCol: columnIndex,
+      });
+      return;
+    }
+    anchorRef.current = { row: rowIndex, col: columnIndex };
+    dragRef.current = { row: rowIndex, col: columnIndex };
+    setSelection({
+      startRow: rowIndex,
+      endRow: rowIndex,
+      startCol: columnIndex,
+      endCol: columnIndex,
+    });
+  }
+
+  useEffect(() => {
+    function onPointerMove(event: PointerEvent) {
+      const origin = dragRef.current;
+      if (!origin) return;
+      const node = document.elementFromPoint(event.clientX, event.clientY);
+      const cell = node?.closest("[data-grid-cell]");
+      if (!(cell instanceof HTMLElement)) return;
+      const rowIndex = Number(cell.dataset.rowIndex);
+      const columnIndex = Number(cell.dataset.colIndex);
+      if (Number.isNaN(rowIndex) || Number.isNaN(columnIndex)) return;
+      setSelection({
+        startRow: origin.row,
+        startCol: origin.col,
+        endRow: rowIndex,
+        endCol: columnIndex,
+      });
+    }
+
+    function stopDrag() {
+      dragRef.current = null;
+    }
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", stopDrag);
+    window.addEventListener("pointercancel", stopDrag);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", stopDrag);
+      window.removeEventListener("pointercancel", stopDrag);
+    };
+  }, []);
+
+  function copyText() {
+    if (!selection) return "";
+    const { rowMin, rowMax, colMin, colMax } = rangeBounds(selection);
+    const lines: string[] = [];
+    for (let rowIndex = rowMin; rowIndex <= rowMax; rowIndex += 1) {
+      const row = rows[rowIndex];
+      if (!row) continue;
+      const values: string[] = [];
+      for (let columnIndex = colMin; columnIndex <= colMax; columnIndex += 1) {
+        const column = COPY_COLUMNS[columnIndex];
+        if (column) values.push(cellText(row, column.id));
+      }
+      lines.push(values.join("\t"));
+    }
+    return lines.join("\n");
+  }
+
+  async function copySelection() {
+    const text = copyText();
+    if (!text) return;
+    await navigator.clipboard?.writeText(text);
+  }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "c") return;
+      const active = document.activeElement;
+      const tag = active?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        (active instanceof HTMLElement && active.isContentEditable)
+      ) {
+        return;
+      }
+      if (!selection) return;
+      event.preventDefault();
+      void copySelection();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        ...COPY_COLUMNS.map((column) =>
+          columnHelper.accessor(column.id, {
+            header: column.label,
+            cell: (info) => {
+              const value = cellText(info.row.original, column.id);
+              if (column.id === "code") {
+                return (
+                  <span className="text-[15px] font-semibold tracking-tight text-[#171717]">
+                    {value}
+                  </span>
+                );
+              }
+              if (column.id === "process") {
+                return (
+                  <span className="inline-flex rounded-md bg-[#e7f0fb] px-1.5 py-0.5 text-[11px] font-medium text-[#0b63ce]">
+                    {value}
+                  </span>
+                );
+              }
+              if (column.id === "seconds" || column.id === "employeeId") {
+                return (
+                  <span className="text-[14px] font-medium tabular-nums text-[#171717]">
+                    {value || "—"}
+                  </span>
+                );
+              }
+              return (
+                <span className="text-[13px] text-[#5c5c5c]">{value || "—"}</span>
+              );
+            },
+          }),
+        ),
+        columnHelper.display({
+          id: "actions",
+          header: () => "Thao tác",
+          cell: (info) => {
+            const row = info.row.original;
+            return (
+              <div className="relative">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Thao tác ${row.code}`}
+                  aria-expanded={menuId === row.id}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setMenuId((current) => (current === row.id ? null : row.id));
+                  }}
+                >
+                  <MoreHorizontalIcon />
+                </Button>
+                {menuId === row.id ? (
+                  <div className="absolute right-0 z-20 mt-1 w-36 rounded-lg border border-border bg-popover p-1 text-sm shadow-lg">
+                    <button
+                      type="button"
+                      className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                      onClick={() => openEdit(row)}
+                    >
+                      Sửa
+                    </button>
+                    <button
+                      type="button"
+                      className="block w-full rounded-md px-2 py-1.5 text-left text-destructive hover:bg-muted"
+                      onClick={() => {
+                        setMenuId(null);
+                        setPendingDelete([row]);
+                      }}
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            );
+          },
+        }),
+      ]),
+    [menuId],
+  );
+
+  const table = useTable({
+    features: tableFeatureSet,
+    columns,
+    data: rows,
+    getRowId: (row) => row.id,
+  });
+
+  const selectedRowCount = selection
+    ? rangeBounds(selection).rowMax - rangeBounds(selection).rowMin + 1
+    : 0;
+
+  function openEdit(row: OrderRow) {
+    setMenuId(null);
+    setEntryOpen(false);
+    setEditing(row);
+  }
+
+  return (
+    <div className="min-h-svh bg-[#f6f6f7] text-[#171717] overflow-y-hidden">
+      <NavBar />
+      <div className="mx-auto max-w-360 px-6 pt-4 pb-16 md:px-8">
+        <header className="flex flex-col gap-4 border-b border-[#ececec] pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-8 items-center justify-center rounded-full border border-[#e6e6e6] bg-white text-[#171717]">
+              <ClipboardListIcon className="size-4" />
+            </div>
+            <div>
+              <h1 className="text-[15px] font-semibold tracking-tight">Quản lý đơn</h1>
+              <p className="text-[13px] leading-5 text-[#737373]">
+                Tìm kiếm, lọc và quản lý mã đơn CO
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] font-medium text-[#171717] shadow-none hover:bg-[#f3f3f3]"
+              onClick={() => setSecondsOpen(true)}
+            >
+              Tùy chỉnh
+            </Button>
+            <Button
+              type="button"
+              className="h-9 rounded-lg bg-[#171717] px-3 text-[13px] font-medium text-white shadow-none hover:bg-black"
+              onClick={() => {
+                setEditing(null);
+                setEntryOpen(true);
+              }}
+            >
+              <PlusIcon />
+              Nhập đơn
+            </Button>
+          </div>
+        </header>
+
+        <div className="mt-4 grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <aside className="flex flex-col gap-5 border-[#ececec] lg:sticky lg:top-4 lg:border-r lg:pr-6">
+            <label className="relative block">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Mã CO, PD, NV, ghi chú"
+                className={cn(fieldClass, "pl-9")}
+                spellCheck={false}
+              />
+            </label>
+
+            <FilterGroup label="Công đoạn">
+              <select
+                value={process}
+                onChange={(event) => setProcess(event.target.value)}
+                className={cn(fieldClass, "w-full bg-background")}
+              >
+                <option value="">Tất cả công đoạn</option>
+                {PROCESSES.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </FilterGroup>
+
+            <FilterGroup label="Từ ngày">
+              <Input
+                type="date"
+                value={from}
+                max={to || undefined}
+                onChange={(event) => setFrom(event.target.value)}
+                className={fieldClass}
+              />
+            </FilterGroup>
+            <FilterGroup label="Đến ngày">
+              <Input
+                type="date"
+                value={to}
+                min={from || undefined}
+                onChange={(event) => setTo(event.target.value)}
+                className={fieldClass}
+              />
+            </FilterGroup>
+
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-8 justify-start px-0 text-[13px] text-[#737373] hover:bg-transparent hover:text-[#171717]"
+              onClick={() => {
+                setQuery("");
+                setProcess("");
+                setFrom("");
+                setTo("");
+              }}
+            >
+              Xóa bộ lọc
+            </Button>
+          </aside>
+
+          <section>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-220 border-collapse text-sm select-none">
+                <thead>
+                  {table.getHeaderGroups().map((group) => (
+                    <tr key={group.id} className="border-b border-[#ececec] text-left text-[10px] font-medium tracking-[0.14em] text-[#8a8a8a] uppercase">
+                      {group.headers.map((header) => {
+                        const columnId = header.column.id;
+                        const columnIndex = COPY_COLUMNS.findIndex((column) => column.id === columnId);
+                        const bounds = selection ? rangeBounds(selection) : null;
+                        const active =
+                          bounds != null &&
+                          columnIndex >= 0 &&
+                          bounds.colMin === columnIndex &&
+                          bounds.colMax === columnIndex &&
+                          bounds.rowMin === 0 &&
+                          bounds.rowMax === rows.length - 1;
+                        return (
+                          <th key={header.id} className="px-3 py-2.5 font-medium">
+                            {columnIndex >= 0 ? (
+                              <button
+                                type="button"
+                                className={cn(
+                                  "text-left uppercase hover:text-foreground",
+                                  active && "text-foreground",
+                                )}
+                                onClick={() => selectWholeColumn(columnIndex)}
+                              >
+                                <table.FlexRender header={header} />
+                              </button>
+                            ) : (
+                              <table.FlexRender header={header} />
+                            )}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </thead>
+                <tbody>
+                  {table.getRowModel().rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={COPY_COLUMNS.length + 1} className="px-3 py-10 text-muted-foreground">
+                        Không có đơn khớp bộ lọc.
+                      </td>
+                    </tr>
+                  ) : (
+                    table.getRowModel().rows.map((row, rowIndex) => (
+                      <tr key={row.id} className="border-b border-[#f0f0f0] last:border-0">
+                        {row.getAllCells().map((cell) => {
+                          const columnId = cell.column.id;
+                          const columnIndex = COPY_COLUMNS.findIndex((column) => column.id === columnId);
+                          const bounds = selection ? rangeBounds(selection) : null;
+                          const picked =
+                            bounds != null &&
+                            columnIndex >= 0 &&
+                            rowIndex >= bounds.rowMin &&
+                            rowIndex <= bounds.rowMax &&
+                            columnIndex >= bounds.colMin &&
+                            columnIndex <= bounds.colMax;
+                          return (
+                            <td
+                              key={cell.id}
+                              data-grid-cell={columnIndex >= 0 ? "" : undefined}
+                              data-row-index={columnIndex >= 0 ? rowIndex : undefined}
+                              data-col-index={columnIndex >= 0 ? columnIndex : undefined}
+                              onPointerDown={
+                                columnIndex >= 0
+                                  ? (event) => {
+                                    if (event.button !== 0) return;
+                                    event.preventDefault();
+                                    beginCellSelection(rowIndex, columnIndex, event.shiftKey);
+                                  }
+                                  : undefined
+                              }
+                              className={cn(
+                                "px-3 py-4 align-middle",
+                                columnIndex >= 0 && "cursor-cell",
+                                picked && "bg-[#e8f1fb]",
+                              )}
+                            >
+                              <table.FlexRender cell={cell} />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 flex h-7 items-center justify-end gap-4 border-t border-[#e2e2e2] bg-[#f3f3f3] px-4 text-[12px] text-[#3d3d3d]">
+        {selectedRowCount > 0 ? <span>{selectedRowCount} hàng</span> : null}
+        <span>{rows.length} đơn</span>
+      </div>
+
+      {entryOpen || editing ? (
+        <EntryDialog
+          order={editing}
+          onClose={() => {
+            setEntryOpen(false);
+            setEditing(null);
+          }}
+        />
+      ) : null}
+      {secondsOpen ? <SecondsDialog onClose={() => setSecondsOpen(false)} /> : null}
+      {pendingDelete ? (
+        <ConfirmDialog
+          rows={pendingDelete}
+          onClose={() => setPendingDelete(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function FilterGroup({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-[13px] font-medium text-[#171717]">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+function EntryDialog({
+  order,
+  onClose,
+}: {
+  order: OrderRow | null;
+  onClose: () => void;
+}) {
+  const [process, setProcess] = useState(order?.process ?? "");
+  const [codes, setCodes] = useState(order?.code ?? "");
+  const [note, setNote] = useState(order?.note ?? "");
+  const [seconds, setSeconds] = useState(order?.seconds ?? "");
+
+  return (
+    <Overlay onClose={onClose} title={order ? "Sửa đơn" : "Nhập đơn"}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onClose();
+        }}
+      >
+        <label className="flex flex-col gap-2 text-sm">
+          Công đoạn
+          <select
+            value={process}
+            onChange={(event) => setProcess(event.target.value)}
+            className={cn(fieldClass, "bg-background")}
+          >
+            <option value="">Chọn công đoạn</option>
+            {PROCESSES.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-2 text-sm">
+          Mã
+          <textarea
+            value={codes}
+            onChange={(event) => setCodes(event.target.value.toUpperCase())}
+            rows={5}
+            spellCheck={false}
+            placeholder={"Mỗi dòng một mã\nTối đa 200 mã một lần"}
+            className="rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+        </label>
+        <label className="flex flex-col gap-2 text-sm">
+          Ghi chú
+          <Input value={note} onChange={(event) => setNote(event.target.value)} className={fieldClass} />
+        </label>
+        <label className="flex flex-col gap-2 text-sm">
+          Giây
+          <Input
+            value={seconds}
+            inputMode="numeric"
+            onChange={(event) => setSeconds(event.target.value.replace(/\D/g, ""))}
+            className={fieldClass}
+          />
+        </label>
+        <div className="mt-2 flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button type="submit">Lưu</Button>
+        </div>
+      </form>
+    </Overlay>
+  );
+}
+
+function SecondsDialog({ onClose }: { onClose: () => void }) {
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(PROCESSES.map((item) => [item, "30"])),
+  );
+
+  return (
+    <Overlay onClose={onClose} title="Tùy chỉnh giây">
+      <form
+        className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onClose();
+        }}
+      >
+        {PROCESSES.map((item) => (
+          <label key={item} className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3 text-sm">
+            <span className="truncate">{item}</span>
+            <Input
+              value={values[item]}
+              inputMode="numeric"
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  [item]: event.target.value.replace(/\D/g, ""),
+                }))
+              }
+              className={fieldClass}
+            />
+          </label>
+        ))}
+        <div className="sticky bottom-0 flex justify-end gap-2 bg-popover pt-3">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button type="submit">Lưu</Button>
+        </div>
+      </form>
+    </Overlay>
+  );
+}
+
+function ConfirmDialog({
+  rows,
+  onClose,
+}: {
+  rows: OrderRow[];
+  onClose: () => void;
+}) {
+  const label =
+    rows.length === 1
+      ? `Xóa đơn ${rows[0]?.code}? Thao tác này không hoàn tác được.`
+      : `Xóa ${rows.length} đơn đã chọn? Thao tác này không hoàn tác được.`;
+
+  return (
+    <Overlay onClose={onClose} title="Xóa đơn hàng">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onClose}>
+          Hủy
+        </Button>
+        <Button type="button" variant="destructive" onClick={onClose}>
+          Xóa
+        </Button>
+      </div>
+    </Overlay>
+  );
+}
+
+function Overlay({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+      onMouseDown={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-lg rounded-2xl border border-border bg-popover p-5 shadow-2xl"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
