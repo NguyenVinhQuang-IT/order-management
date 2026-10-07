@@ -407,7 +407,7 @@ export function OrderEntryView() {
   return (
     <div className="min-h-svh bg-[#f6f6f7] text-[#171717] overflow-y-hidden">
       <NavBar />
-      <div className="mx-auto max-w-360 px-6 pt-4 pb-16 md:px-8">
+      <div className="mx-auto max-w-[1760px] px-4 pt-4 pb-16 md:px-5">
         <header className="flex flex-col gap-4 border-b border-[#ececec] pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-8 items-center justify-center rounded-full border border-[#e6e6e6] bg-white text-[#171717]">
@@ -447,8 +447,8 @@ export function OrderEntryView() {
           <ProcessChipRail options={processChips} value={process} onChange={setProcess} />
         </div>
 
-        <div className="mt-4 grid items-stretch gap-8 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
-          <aside className="grid h-full grid-cols-1 gap-4 border-[#ececec] sm:grid-cols-[minmax(0,1fr)_168px] lg:sticky lg:top-4 lg:border-r lg:pr-6">
+        <div className="mt-4 grid items-stretch gap-6 lg:grid-cols-[minmax(520px,680px)_minmax(0,1fr)]">
+          <aside className="grid h-full grid-cols-1 gap-4 border-[#ececec] sm:grid-cols-[minmax(0,1fr)_minmax(240px,1fr)] lg:sticky lg:top-4 lg:border-r lg:pr-5">
             <label className="flex h-full min-h-64 flex-col gap-2">
               <span className="text-[13px] font-medium text-[#171717]">Tìm kiếm</span>
               <textarea
@@ -461,35 +461,38 @@ export function OrderEntryView() {
             </label>
 
             <div className="flex flex-col gap-5">
-            <FilterGroup label="Từ ngày">
-              <Input
-                type="date"
-                value={from}
-                max={to || undefined}
-                onChange={(event) => setFrom(event.target.value)}
-                className={fieldClass}
-              />
-            </FilterGroup>
-            <FilterGroup label="Đến ngày">
-              <Input
-                type="date"
-                value={to}
-                min={from || undefined}
-                onChange={(event) => setTo(event.target.value)}
-                className={fieldClass}
-              />
-            </FilterGroup>
+            <div className="grid grid-cols-2 gap-3">
+              <FilterGroup label="Từ ngày">
+                <Input
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(event) => setFrom(event.target.value)}
+                  className={fieldClass}
+                />
+              </FilterGroup>
+              <FilterGroup label="Đến ngày">
+                <Input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(event) => setTo(event.target.value)}
+                  className={fieldClass}
+                />
+              </FilterGroup>
+            </div>
 
 
             <SloshGauge
               interactive
               showValue
-              className="border-5 text-white mx-auto"
+              orientation="horizontal"
+              className="w-full border-5 text-white"
               liquidColor="#f5f5f5"
               glassColor="#27272a"
-              width={88}
-              height={180}
-              radius={20}
+              width={280}
+              height={72}
+              radius={18}
               ticks={4}
               viscosity={0.8}
               tilt={0.45}

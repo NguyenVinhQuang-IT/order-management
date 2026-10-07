@@ -40,6 +40,7 @@ type Live = {
   splash: number;
   width: number;
   height: number;
+  orientation: "vertical" | "horizontal";
   value?: number;
   onChange?: (value: number) => void;
   unit: string;
@@ -64,6 +65,7 @@ export type SloshGaugeProps = {
   unit?: string;
   ariaLabel?: string;
   className?: string;
+  orientation?: "vertical" | "horizontal";
 };
 
 function onColor(hex: string) {
@@ -95,6 +97,7 @@ export default function SloshGauge({
   unit = "%",
   ariaLabel = "Level",
   className = "",
+  orientation = "vertical",
 }: SloshGaugeProps) {
   const root = useRef<HTMLDivElement>(null);
   const liquid = useRef<HTMLDivElement>(null);
@@ -112,25 +115,35 @@ export default function SloshGauge({
     splash,
     width,
     height,
+    orientation,
     value,
     onChange,
     unit,
   });
-  live.current = { viscosity, tilt, splash, width, height, value, onChange, unit };
+  live.current = { viscosity, tilt, splash, width, height, orientation, value, onChange, unit };
 
   const paint = () => {
     const { x, v, L } = sim.current;
-    const { tilt: tiltAmount, width: gaugeWidth, height: gaugeHeight } = live.current;
+    const { tilt: tiltAmount, orientation: axis } = live.current;
+    const box = root.current;
+    const gaugeWidth = box?.offsetWidth || live.current.width;
+    const gaugeHeight = box?.offsetHeight || live.current.height;
     const angle = reduce.current
       ? 0
       : clamp(tiltAmount * v * TILT_GAIN, -TILT_MAX, TILT_MAX);
-    const lean = (Math.tan((angle * Math.PI) / 180) * gaugeWidth) / 2;
-    const top = 100 - x;
+    const span = axis === "horizontal" ? gaugeHeight : gaugeWidth;
+    const lean = (Math.tan((angle * Math.PI) / 180) * span) / 2;
     if (liquid.current) {
-      liquid.current.style.clipPath = `polygon(0 calc(${top}% + ${lean}px), 100% calc(${top}% - ${lean}px), 100% 100%, 0 100%)`;
+      liquid.current.style.clipPath =
+        axis === "horizontal"
+          ? `polygon(0 0, calc(${x}% - ${lean}px) 0, calc(${x}% + ${lean}px) 100%, 0 100%)`
+          : `polygon(0 calc(${100 - x}% + ${lean}px), 100% calc(${100 - x}% - ${lean}px), 100% 100%, 0 100%)`;
     }
     if (marker.current) {
-      marker.current.style.transform = `translateY(${((100 - L) * gaugeHeight) / 100}px)`;
+      marker.current.style.transform =
+        axis === "horizontal"
+          ? `translateX(${(L * gaugeWidth) / 100}px)`
+          : `translateY(${((100 - L) * gaugeHeight) / 100}px)`;
     }
   };
 
@@ -223,15 +236,18 @@ export default function SloshGauge({
   useEffect(() => {
     paint();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, height, tilt, showValue, interactive, disabled]);
+  }, [width, height, tilt, orientation, showValue, interactive, disabled]);
 
-  const levelAt = (clientY: number, current: Grip) =>
-    clamp(
-      ((current.rect.bottom - clientY) / current.scale / (root.current?.offsetHeight || current.rect.height)) *
-        100,
-      0,
-      100,
-    );
+  const horizontal = () => live.current.orientation === "horizontal";
+
+  const levelAt = (clientX: number, clientY: number, current: Grip) => {
+    if (horizontal()) {
+      const length = root.current?.offsetWidth || current.rect.width;
+      return clamp(((clientX - current.rect.left) / current.scale / length) * 100, 0, 100);
+    }
+    const length = root.current?.offsetHeight || current.rect.height;
+    return clamp(((current.rect.bottom - clientY) / current.scale / length) * 100, 0, 100);
+  };
 
   const report = () => {
     const current = grip.current;
@@ -247,13 +263,19 @@ export default function SloshGauge({
     const element = root.current;
     if (!element) return;
     const rect = element.getBoundingClientRect();
-    const scale = rect.height / (element.offsetHeight || rect.height) || 1;
-    const markerY = rect.top + ((100 - sim.current.L) / 100) * rect.height;
+    const along = horizontal();
+    const scale = along
+      ? rect.width / (element.offsetWidth || rect.width) || 1
+      : rect.height / (element.offsetHeight || rect.height) || 1;
+    const markerPoint = along
+      ? rect.left + (sim.current.L / 100) * rect.width
+      : rect.top + ((100 - sim.current.L) / 100) * rect.height;
+    const pointer = along ? event.clientX : event.clientY;
     const next: Grip = {
       id: event.pointerId,
       rect,
       scale,
-      band: Math.abs(event.clientY - markerY) <= BAND * scale,
+      band: Math.abs(pointer - markerPoint) <= BAND * scale,
       grab: null,
       at: sim.current.L,
       sent: Number.NaN,
@@ -268,7 +290,7 @@ export default function SloshGauge({
     if (next.band) {
       wake();
     } else {
-      setLevel(levelAt(event.clientY, next));
+      setLevel(levelAt(event.clientX, event.clientY, next));
       report();
     }
   };
@@ -276,7 +298,7 @@ export default function SloshGauge({
   const move = (event: React.PointerEvent<HTMLDivElement>) => {
     const current = grip.current;
     if (!current || current.id !== event.pointerId) return;
-    const at = levelAt(event.clientY, current);
+    const at = levelAt(event.clientX, event.clientY, current);
     if (current.band && current.grab === null) {
       current.grab = sim.current.L - at;
       return;
@@ -331,13 +353,14 @@ export default function SloshGauge({
 
   const corner = Math.min(radius, width / 2, height / 2);
   const label = `${Math.round(start)}${unit}`;
+  const across = orientation === "horizontal";
 
   return (
     <div
       ref={root}
       className={cn(
         "relative isolate inline-block overflow-clip box-border font-semibold leading-none tabular-nums outline-none select-none",
-        interactive && "cursor-ns-resize touch-none",
+        interactive && (across ? "cursor-ew-resize touch-none" : "cursor-ns-resize touch-none"),
         disabled && "cursor-not-allowed opacity-50",
         className,
       )}
@@ -347,14 +370,14 @@ export default function SloshGauge({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(start)}
-      aria-orientation={interactive ? "vertical" : undefined}
+      aria-orientation={interactive ? orientation : undefined}
       aria-disabled={disabled || undefined}
       style={{
-        width,
+        width: across ? "100%" : width,
         height,
         borderRadius: corner,
         background: glassColor,
-        fontSize: clamp(Math.round(width * 0.16), 12, 20),
+        fontSize: clamp(Math.round((across ? height : width) * 0.28), 12, 18),
       }}
       onPointerDown={down}
       onPointerMove={move}
@@ -377,7 +400,9 @@ export default function SloshGauge({
         className="absolute inset-0"
         style={{
           background: liquidColor,
-          clipPath: "polygon(0 100%, 100% 100%, 100% 100%, 0 100%)",
+          clipPath: across
+            ? "polygon(0 0, 0 0, 0 100%, 0 100%)"
+            : "polygon(0 100%, 100% 100%, 100% 100%, 0 100%)",
         }}
         aria-hidden="true"
       >
@@ -389,13 +414,17 @@ export default function SloshGauge({
       </div>
       {ticks > 0 ? (
         <div
-          className="pointer-events-none absolute right-0 bottom-0 h-full w-[22%]"
+          className={cn(
+            "pointer-events-none absolute",
+            across ? "bottom-0 left-0 h-[28%] w-full" : "right-0 bottom-0 h-full w-[22%]",
+          )}
           style={{
-            backgroundImage:
-              "linear-gradient(to top, color-mix(in srgb, currentColor 22%, transparent) 0 1px, transparent 1px)",
-            backgroundSize: `100% calc(100% / ${ticks})`,
-            backgroundRepeat: "repeat-y",
-            backgroundPosition: "bottom",
+            backgroundImage: across
+              ? "linear-gradient(to right, color-mix(in srgb, currentColor 22%, transparent) 0 1px, transparent 1px)"
+              : "linear-gradient(to top, color-mix(in srgb, currentColor 22%, transparent) 0 1px, transparent 1px)",
+            backgroundSize: across ? `calc(100% / ${ticks}) 100%` : `100% calc(100% / ${ticks})`,
+            backgroundRepeat: across ? "repeat-x" : "repeat-y",
+            backgroundPosition: across ? "left" : "bottom",
           }}
           aria-hidden="true"
         />
@@ -404,7 +433,9 @@ export default function SloshGauge({
         <div
           ref={marker}
           className={cn(
-            "pointer-events-none absolute top-0 right-[10%] left-[10%] -mt-px h-0.5 rounded-full bg-current opacity-0 transition-opacity duration-150",
+            across
+              ? "pointer-events-none absolute top-[12%] bottom-[12%] left-0 -ml-px w-0.5 rounded-full bg-current opacity-0 transition-opacity duration-150"
+              : "pointer-events-none absolute top-0 right-[10%] left-[10%] -mt-px h-0.5 rounded-full bg-current opacity-0 transition-opacity duration-150",
             held && "opacity-100",
           )}
           aria-hidden="true"
