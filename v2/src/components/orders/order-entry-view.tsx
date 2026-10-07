@@ -16,6 +16,7 @@ import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import SloshGauge from "../SloshGauge";
 
 const PROCESSES = [
   "Xếp bản nhận đơn",
@@ -494,6 +495,22 @@ export function OrderEntryView() {
             >
               Xóa bộ lọc
             </Button>
+            <SloshGauge
+              interactive
+              showValue
+              className="border-5 text-white mx-auto"
+              liquidColor="#f5f5f5"
+              glassColor="#27272a"
+              width={88}
+              height={180}
+              radius={20}
+              ticks={4}
+              viscosity={0.8}
+              tilt={0.45}
+              splash={0.42}
+              unit=" đơn"
+              ariaLabel="Volume"
+            />
           </aside>
 
           <section>
