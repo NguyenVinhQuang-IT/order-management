@@ -1,5 +1,6 @@
+import LiquidMetalButton from "@/components/ui/liquid-metal";
 import { Easing, motion, Transition } from "framer-motion";
-import { Home, LayoutDashboard, User } from "lucide-react";
+import { Home, LayoutDashboard, User, User2Icon } from "lucide-react";
 
 const navItems = [
   {
@@ -18,7 +19,7 @@ const navItems = [
 
 export default function NavBar() {
   return (
-    <div className="w-full flex items-center justify-center mt-3">
+    <div className="w-full flex items-center justify-between mt-3 px-10">
       <nav className="flex items-center justify-center border-2 rounded-lg p-1">
         <ul className="flex items-center md:gap-4 gap-1 min-h-10">
           {navItems.map((item) => (
@@ -26,6 +27,12 @@ export default function NavBar() {
           ))}
         </ul>
       </nav>
+      <div className="flex items-center gap-3">
+        <LiquidMetalButton size="sm" metalConfig={{
+          speed: 2,
+        }}><span className="flex items-center gap-2"><User2Icon /> Quản lý</span></LiquidMetalButton>
+        <button className="hover:text-gray-500">Đăng xuất</button>
+      </div>
     </div>
   );
 }
