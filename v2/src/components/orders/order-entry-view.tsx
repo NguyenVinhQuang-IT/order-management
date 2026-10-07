@@ -10,7 +10,6 @@ import {
   ClipboardListIcon,
   MoreHorizontalIcon,
   PlusIcon,
-  SearchIcon,
 } from "lucide-react";
 import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover-state/nav-menu";
 import { Button } from "@/components/ui/button";
@@ -178,15 +177,18 @@ export function OrderEntryView() {
   const [pendingDelete, setPendingDelete] = useState<OrderRow[] | null>(null);
 
   const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const terms = query
+      .split(/\r?\n/)
+      .map((line) => line.trim().toLowerCase())
+      .filter(Boolean);
     return SAMPLE.filter((row) => {
       if (process && row.process !== process) return false;
       const day = row.enteredAt.slice(0, 10);
       if (from && day < from) return false;
       if (to && day > to) return false;
-      if (!needle) return true;
+      if (terms.length === 0) return true;
       const haystack = `${row.code} ${row.employeeId} ${row.note} ${row.process}`.toLowerCase();
-      return needle.split(/\s+/).every((part) => haystack.includes(part));
+      return terms.some((term) => haystack.includes(term));
     });
   }, [query, process, from, to]);
 
@@ -445,19 +447,20 @@ export function OrderEntryView() {
           <ProcessChipRail options={processChips} value={process} onChange={setProcess} />
         </div>
 
-        <div className="mt-4 grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <aside className="flex flex-col gap-5 border-[#ececec] lg:sticky lg:top-4 lg:border-r lg:pr-6">
-            <label className="relative block">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
+        <div className="mt-4 grid items-stretch gap-8 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
+          <aside className="grid h-full grid-cols-1 gap-4 border-[#ececec] sm:grid-cols-[minmax(0,1fr)_168px] lg:sticky lg:top-4 lg:border-r lg:pr-6">
+            <label className="flex h-full min-h-64 flex-col gap-2">
+              <span className="text-[13px] font-medium text-[#171717]">Tìm kiếm</span>
+              <textarea
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Mã CO, PD, NV, ghi chú"
-                className={cn(fieldClass, "pl-9")}
+                placeholder={"Mỗi dòng một giá trị\nMã CO, PD, NV, ghi chú"}
                 spellCheck={false}
+                className="h-full min-h-0 flex-1 resize-none rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               />
             </label>
 
+            <div className="flex flex-col gap-5">
             <FilterGroup label="Từ ngày">
               <Input
                 type="date"
@@ -494,6 +497,7 @@ export function OrderEntryView() {
               unit=" đơn"
               ariaLabel="Volume"
             />
+            </div>
             {/* <Button
               type="button"
               variant="ghost"
