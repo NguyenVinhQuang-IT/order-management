@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
+import CoverflowDrag from "@/components/coverflow-drag";
 import SloshGauge from "../SloshGauge";
 
 const PROCESSES = [
@@ -59,7 +60,7 @@ const SAMPLE: OrderRow[] = [
     code: "CO-24081",
     kind: "CO",
     process: "Làm đơn",
-    employeeId: "1024",
+    employeeId: "169",
     seconds: "45",
     enteredAt: "2026-10-06T09:12:04",
     note: "",
@@ -69,7 +70,7 @@ const SAMPLE: OrderRow[] = [
     code: "CO-24092",
     kind: "CO",
     process: "Kiểm đơn",
-    employeeId: "1088",
+    employeeId: "315",
     seconds: "30",
     enteredAt: "2026-10-06T09:40:18",
     note: "Thiếu file in",
@@ -79,7 +80,7 @@ const SAMPLE: OrderRow[] = [
     code: "PD-11820",
     kind: "PD",
     process: "Làm đơn",
-    employeeId: "1024",
+    employeeId: "169",
     seconds: "60",
     enteredAt: "2026-10-05T16:02:41",
     note: "",
@@ -89,7 +90,7 @@ const SAMPLE: OrderRow[] = [
     code: "CO-23910",
     kind: "CO",
     process: "Xếp bản nhận đơn",
-    employeeId: "1102",
+    employeeId: "1141",
     seconds: "90",
     enteredAt: "2026-10-05T11:22:09",
     note: "Ưu tiên sản xuất",
@@ -99,7 +100,7 @@ const SAMPLE: OrderRow[] = [
     code: "PD-11844",
     kind: "PD",
     process: "Kiểm đơn",
-    employeeId: "1088",
+    employeeId: "315",
     seconds: "30",
     enteredAt: "2026-10-04T14:18:33",
     note: "",
@@ -109,11 +110,52 @@ const SAMPLE: OrderRow[] = [
     code: "CO-23877",
     kind: "CO",
     process: "Làm layout",
-    employeeId: "1041",
+    employeeId: "304836",
     seconds: "120",
     enteredAt: "2026-10-04T08:05:12",
     note: "Đổi size",
   },
+];
+
+const EMPLOYEES = [
+  { id: "169", name: "Nguyễn Thị Trúc" },
+  { id: "315", name: "Trần Thị Kim Tuyến" },
+  { id: "1141", name: "Bạch Hồng Vân" },
+  { id: "1326", name: "Nguyễn Thị Thúy Vy" },
+  { id: "1416", name: "Huỳnh Công Hậu" },
+  { id: "1701", name: "Trần Mai Thuận" },
+  { id: "1964", name: "Đặng Thị Hồng Linh" },
+  { id: "2032", name: "Lê Thị Hồng Điệp" },
+  { id: "2730", name: "Lê Thị Muội" },
+  { id: "3415", name: "Dương Thúy Sinh" },
+  { id: "4537", name: "Huỳnh Ngọc Kha" },
+  { id: "4567", name: "Huỳnh Nguyễn Tường Vi" },
+  { id: "4619", name: "Nguyễn Thị Minh Thư" },
+  { id: "4661", name: "Trần Thị Bảo Trân" },
+  { id: "4673", name: "Nguyễn Ngọc Ánh" },
+  { id: "4683", name: "Nguyễn Thị Kiều Vy" },
+  { id: "4719", name: "Nguyễn Thanh Huỳnh Trâm" },
+  { id: "4848", name: "Nguyễn Thị Yến Nhi" },
+  { id: "4922", name: "Nguyễn Thị Thúy Ngân" },
+  { id: "304739", name: "Trương Thị Nhí" },
+  { id: "304743", name: "Hồ Văn Mừng" },
+  { id: "304772", name: "Nguyễn Ngọc Châu" },
+  { id: "304788", name: "Lê Đoàn Thị Ly Băng" },
+  { id: "304822", name: "Trần Ngọc Yến Vy" },
+  { id: "304827", name: "Dương Tiến Phát" },
+  { id: "304830", name: "Trần Thị Trúc My" },
+  { id: "304836", name: "Nguyễn Vinh Quang" },
+  { id: "304839", name: "Nguyễn Anh Thư" },
+] as const;
+
+const CARD_FILTERS = [
+  { id: "", label: "Tất cả", caption: "Nhân viên" },
+  ...EMPLOYEES.map((employee) => ({
+    id: employee.id,
+    label: employee.id,
+    caption: "Số thẻ",
+    name: employee.name,
+  })),
 ];
 
 const fieldClass =
@@ -167,6 +209,7 @@ export function OrderEntryView() {
   const [process, setProcess] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [cardId, setCardId] = useState("");
   const [selection, setSelection] = useState<Selection | null>(null);
   const anchorRef = useRef<GridAnchor | null>(null);
   const dragRef = useRef<GridAnchor | null>(null);
@@ -186,11 +229,12 @@ export function OrderEntryView() {
       const day = row.enteredAt.slice(0, 10);
       if (from && day < from) return false;
       if (to && day > to) return false;
+      if (cardId && row.employeeId !== cardId) return false;
       if (terms.length === 0) return true;
       const haystack = `${row.code} ${row.employeeId} ${row.note} ${row.process}`.toLowerCase();
       return terms.some((term) => haystack.includes(term));
     });
-  }, [query, process, from, to]);
+  }, [query, process, from, to, cardId]);
 
   const processChips = [
     { id: "", label: "Tất cả" },
@@ -482,6 +526,14 @@ export function OrderEntryView() {
               </FilterGroup>
             </div>
 
+            <FilterGroup label="Số thẻ">
+              <CoverflowDrag
+                items={CARD_FILTERS}
+                value={cardId}
+                onChange={setCardId}
+                ariaLabel="Lọc theo số thẻ"
+              />
+            </FilterGroup>
 
             <SloshGauge
               interactive
