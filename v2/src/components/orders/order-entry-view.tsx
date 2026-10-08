@@ -17,29 +17,9 @@ import { Input } from "@/components/ui/input";
 import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
 import CoverflowDrag from "@/components/coverflow-drag";
+import { EntryFields } from "@/components/orders/entry/entry-fields";
+import { PROCESSES, stageIdForLabel } from "@/components/orders/entry/stages";
 import SloshGauge from "../SloshGauge";
-
-const PROCESSES = [
-  "Xếp bản nhận đơn",
-  "Kiểm đơn với mẫu",
-  "Phân hình thể màu, phân số lượng tem chuyển in",
-  "Lưu thông số sản phẩm",
-  "Sắp xếp seka",
-  "Làm đơn",
-  "Kiểm đơn",
-  "Gửi layout đơn sản xuất",
-  "Làm file bản nhựa",
-  "Làm layout",
-  "Làm đơn mẫu",
-  "Bù đơn",
-  "Vẽ, cắt hình giày",
-  "Lưu macro",
-  "Upload hình giày lên hệ thống",
-  "Viết code",
-  "Lưu size đối chiếu",
-  "Lưu BTW",
-  "Đơn lỗi",
-] as const;
 
 type Kind = "CO" | "PD";
 
@@ -839,6 +819,7 @@ function EntryDialog({
   const [codes, setCodes] = useState(order?.code ?? "");
   const [note, setNote] = useState(order?.note ?? "");
   const [seconds, setSeconds] = useState(order?.seconds ?? "");
+  const stageId = stageIdForLabel(process);
 
   return (
     <Overlay onClose={onClose} title={order ? "Sửa đơn" : "Nhập đơn"}>
@@ -853,7 +834,11 @@ function EntryDialog({
           Công đoạn
           <select
             value={process}
-            onChange={(event) => setProcess(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              setProcess(next);
+              if (next !== process) setCodes("");
+            }}
             className={cn(fieldClass, "bg-background")}
           >
             <option value="">Chọn công đoạn</option>
@@ -864,30 +849,20 @@ function EntryDialog({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-2 text-sm">
-          Mã
-          <textarea
-            value={codes}
-            onChange={(event) => setCodes(event.target.value.toUpperCase())}
-            rows={5}
-            spellCheck={false}
-            placeholder={"Mỗi dòng một mã\nTối đa 200 mã một lần"}
-            className="rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        {stageId ? (
+          <EntryFields
+            stageId={stageId}
+            mode={order ? "edit" : "create"}
+            code={codes}
+            note={note}
+            seconds={seconds}
+            onCode={setCodes}
+            onNote={setNote}
+            onSeconds={setSeconds}
           />
-        </label>
-        <label className="flex flex-col gap-2 text-sm">
-          Ghi chú
-          <Input value={note} onChange={(event) => setNote(event.target.value)} className={fieldClass} />
-        </label>
-        <label className="flex flex-col gap-2 text-sm">
-          Giây
-          <Input
-            value={seconds}
-            inputMode="numeric"
-            onChange={(event) => setSeconds(event.target.value.replace(/\D/g, ""))}
-            className={fieldClass}
-          />
-        </label>
+        ) : (
+          <p className="text-[13px] text-[#737373]">Chọn công đoạn để nhập số liệu.</p>
+        )}
         <div className="mt-2 flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             Hủy
