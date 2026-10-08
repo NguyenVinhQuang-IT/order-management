@@ -139,7 +139,7 @@ export default function CoverflowDrag({
         }
       }}
       className={cn(
-        "relative h-[220px] w-full overflow-hidden rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "relative isolate h-55 w-full overflow-hidden rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         className,
       )}
     >
