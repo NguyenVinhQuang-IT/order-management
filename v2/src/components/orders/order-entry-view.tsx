@@ -626,7 +626,7 @@ export function OrderEntryView() {
   }
 
   return (
-    <div className="flex h-svh flex-col overflow-hidden bg-[#f6f6f7] text-[#171717]">
+    <div className="flex h-svh flex-col overflow-hidden bg-white text-[#171717]">
       <div className="shrink-0">
         <NavBar />
       </div>
@@ -778,7 +778,7 @@ export function OrderEntryView() {
           <section className="flex h-full min-h-0 flex-col">
             <div className="min-h-0 flex-1 overflow-auto">
               <table className="w-full min-w-220 border-collapse text-sm select-none">
-                <thead className="sticky top-0 z-10 bg-[#f6f6f7]">
+                <thead className="sticky top-0 z-10 bg-white">
                   {table.getHeaderGroups().map((group) => (
                     <tr key={group.id} className="border-b border-[#ececec] text-left text-[10px] font-medium tracking-[0.14em] text-[#8a8a8a] uppercase">
                       {group.headers.map((header) => {
@@ -871,7 +871,7 @@ export function OrderEntryView() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 flex h-7 items-center justify-end gap-4 border-t border-[#e2e2e2] bg-[#f3f3f3] px-4 text-[12px] text-[#3d3d3d]">
+      <div className="fixed inset-x-0 bottom-0 z-20 flex h-7 items-center justify-end gap-4 border-t border-[#e2e2e2] bg-white px-4 text-[12px] text-[#3d3d3d]">
         {selectedRowCount > 0 ? <span>{selectedRowCount} hàng</span> : null}
         <span>{rows.length} đơn</span>
       </div>
