@@ -746,9 +746,9 @@ export function OrderEntryView() {
                 interactive
                 showValue
                 orientation="horizontal"
-                className="w-full border-5 text-white"
-                liquidColor="#f5f5f5"
-                glassColor="#27272a"
+                className="w-full border border-[#e6e6e6] text-[#171717]"
+                liquidColor="#171717"
+                glassColor="#f3f3f3"
                 width={280}
                 height={72}
                 radius={18}

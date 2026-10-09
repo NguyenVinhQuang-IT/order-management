@@ -84,7 +84,7 @@ function NavItem({ item }: { item: (typeof navItems)[0] }) {
         </motion.span>
 
         <motion.span
-          className="absolute inset-0 bg-green-500 w-full h-full scale-x-150 z-1 overflow-hidden"
+          className="absolute inset-0 bg-blue-500 w-full h-full scale-x-150 z-1 overflow-hidden"
           initial={{
             y: 100,
             rotate: -40,

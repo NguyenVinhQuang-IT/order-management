@@ -22,7 +22,7 @@ const DRAG_DIST = 96;
 const X_OFFSET = 70;
 const Y_OFFSET = 6;
 const SCALE_STEP = 0.16;
-const OVERLAY_MAX = 0.5;
+const OVERLAY_MAX = 1;
 const BOUNCE = 0.28;
 const DURATION = 0.45;
 const CARD_W = 156;
@@ -199,7 +199,7 @@ function Card({
     Math.max(0, Math.min(1, 2.2 - Math.abs(distance(value)))),
   );
   const overlayOpacity = useTransform(containerX, (value) =>
-    Math.min(OVERLAY_MAX, Math.abs(distance(value)) * 0.28),
+    Math.min(OVERLAY_MAX, Math.abs(distance(value)) * 0.85),
   );
   const borderOpacity = useTransform(containerX, (value) =>
     Math.max(0, 1 - Math.abs(distance(value)) * 2),
@@ -227,7 +227,7 @@ function Card({
         marginTop: -CARD_H / 2,
         marginLeft: -CARD_W / 2,
       }}
-      className="absolute top-1/2 left-1/2 origin-center overflow-hidden rounded-xl border border-[#e6e6e6] bg-white text-left shadow-md"
+      className="absolute top-1/2 left-1/2 origin-center overflow-hidden rounded-xl border border-[#e6e6e6] bg-white text-left"
     >
       <motion.span
         style={{ opacity: contentOpacity }}
@@ -247,7 +247,7 @@ function Card({
       </motion.span>
       <motion.span
         style={{ opacity: overlayOpacity }}
-        className="pointer-events-none absolute inset-0 bg-black/50"
+        className="pointer-events-none absolute inset-0 bg-[#f3f3f3]"
       />
       <motion.span
         style={{ opacity: borderOpacity }}
