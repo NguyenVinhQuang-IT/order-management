@@ -1,21 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table";
+import { useMemo, useRef, useState } from "react";
 import {
   ClipboardListIcon,
   MoreHorizontalIcon,
   PlusIcon,
 } from "lucide-react";
 import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover-state/nav-menu";
+import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelection } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
+import { EMPLOYEES } from "@/data/employees";
 import CoverflowDrag from "@/components/coverflow-drag";
 import { EntryFields } from "@/components/orders/entry/entry-fields";
 import { PROCESSES, stageIdForLabel } from "@/components/orders/entry/stages";
@@ -220,37 +217,6 @@ const SAMPLE: OrderRow[] = [
 
 ];
 
-const EMPLOYEES = [
-  { id: "169", name: "Nguyễn Thị Trúc" },
-  { id: "315", name: "Trần Thị Kim Tuyến" },
-  { id: "1141", name: "Bạch Hồng Vân" },
-  { id: "1326", name: "Nguyễn Thị Thúy Vy" },
-  { id: "1416", name: "Huỳnh Công Hậu" },
-  { id: "1701", name: "Trần Mai Thuận" },
-  { id: "1964", name: "Đặng Thị Hồng Linh" },
-  { id: "2032", name: "Lê Thị Hồng Điệp" },
-  { id: "2730", name: "Lê Thị Muội" },
-  { id: "3415", name: "Dương Thúy Sinh" },
-  { id: "4537", name: "Huỳnh Ngọc Kha" },
-  { id: "4567", name: "Huỳnh Nguyễn Tường Vi" },
-  { id: "4619", name: "Nguyễn Thị Minh Thư" },
-  { id: "4661", name: "Trần Thị Bảo Trân" },
-  { id: "4673", name: "Nguyễn Ngọc Ánh" },
-  { id: "4683", name: "Nguyễn Thị Kiều Vy" },
-  { id: "4719", name: "Nguyễn Thanh Huỳnh Trâm" },
-  { id: "4848", name: "Nguyễn Thị Yến Nhi" },
-  { id: "4922", name: "Nguyễn Thị Thúy Ngân" },
-  { id: "304739", name: "Trương Thị Nhí" },
-  { id: "304743", name: "Hồ Văn Mừng" },
-  { id: "304772", name: "Nguyễn Ngọc Châu" },
-  { id: "304788", name: "Lê Đoàn Thị Ly Băng" },
-  { id: "304822", name: "Trần Ngọc Yến Vy" },
-  { id: "304827", name: "Dương Tiến Phát" },
-  { id: "304830", name: "Trần Thị Trúc My" },
-  { id: "304836", name: "Nguyễn Vinh Quang" },
-  { id: "304839", name: "Nguyễn Anh Thư" },
-] as const;
-
 const CARD_FILTERS = [
   { id: "", label: "Tất cả", caption: "Nhân viên" },
   ...EMPLOYEES.map((employee) => ({
@@ -264,43 +230,6 @@ const CARD_FILTERS = [
 const fieldClass =
   "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
 
-const COPY_COLUMNS = [
-  { id: "code", label: "Mã" },
-  { id: "process", label: "Công đoạn" },
-  { id: "employeeId", label: "Mã NV" },
-  { id: "seconds", label: "Giây" },
-  { id: "enteredAt", label: "Thời gian" },
-  { id: "note", label: "Ghi chú" },
-] as const;
-
-type CopyColumnId = (typeof COPY_COLUMNS)[number]["id"];
-
-type Selection = {
-  startRow: number;
-  endRow: number;
-  startCol: number;
-  endCol: number;
-};
-
-type GridAnchor = { row: number; col: number };
-
-function rangeBounds(selection: Selection) {
-  return {
-    rowMin: Math.min(selection.startRow, selection.endRow),
-    rowMax: Math.max(selection.startRow, selection.endRow),
-    colMin: Math.min(selection.startCol, selection.endCol),
-    colMax: Math.max(selection.startCol, selection.endCol),
-  };
-}
-
-const tableFeatureSet = tableFeatures({});
-const columnHelper = createColumnHelper<typeof tableFeatureSet, OrderRow>();
-
-function cellText(row: OrderRow, columnId: CopyColumnId) {
-  if (columnId === "enteredAt") return formatWhen(row.enteredAt);
-  return row[columnId] || "";
-}
-
 function formatWhen(iso: string) {
   const date = new Date(iso);
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -313,12 +242,8 @@ export function OrderEntryView() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [cardId, setCardId] = useState("");
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const anchorRef = useRef<GridAnchor | null>(null);
-  const dragRef = useRef<GridAnchor | null>(null);
-  const selectionRef = useRef<Selection | null>(null);
-  const toggleRef = useRef(false);
-  selectionRef.current = selection;
+  const tableRef = useRef<DataTableHandle<OrderRow>>(null);
+  const [selectionSummary, setSelectionSummary] = useState<DataTableSelection | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
   const [editing, setEditing] = useState<OrderRow | null>(null);
@@ -347,282 +272,114 @@ export function OrderEntryView() {
     ...PROCESSES.map((name) => ({ id: name, label: name })),
   ];
 
-  function cellIsSelected(rowIndex: number, columnIndex: number) {
-    const current = selectionRef.current;
-    if (!current) return false;
-    const bounds = rangeBounds(current);
-    return (
-      rowIndex >= bounds.rowMin &&
-      rowIndex <= bounds.rowMax &&
-      columnIndex >= bounds.colMin &&
-      columnIndex <= bounds.colMax
-    );
-  }
-
-  function selectWholeColumn(columnIndex: number) {
-    if (!rows.length) return;
-    const current = selectionRef.current;
-    if (current) {
-      const bounds = rangeBounds(current);
-      const wholeColumn =
-        bounds.colMin === columnIndex &&
-        bounds.colMax === columnIndex &&
-        bounds.rowMin === 0 &&
-        bounds.rowMax === rows.length - 1;
-      if (wholeColumn) {
-        setSelection(null);
-        anchorRef.current = null;
-        return;
-      }
-    }
-    anchorRef.current = { row: 0, col: columnIndex };
-    setSelection({
-      startRow: 0,
-      endRow: rows.length - 1,
-      startCol: columnIndex,
-      endCol: columnIndex,
-    });
-  }
-
-  function beginCellSelection(rowIndex: number, columnIndex: number, shiftKey: boolean) {
-    if (shiftKey && anchorRef.current) {
-      toggleRef.current = false;
-      setSelection({
-        startRow: anchorRef.current.row,
-        startCol: anchorRef.current.col,
-        endRow: rowIndex,
-        endCol: columnIndex,
-      });
-      return;
-    }
-    if (cellIsSelected(rowIndex, columnIndex)) {
-      dragRef.current = { row: rowIndex, col: columnIndex };
-      toggleRef.current = true;
-      return;
-    }
-    toggleRef.current = false;
-    anchorRef.current = { row: rowIndex, col: columnIndex };
-    dragRef.current = { row: rowIndex, col: columnIndex };
-    setSelection({
-      startRow: rowIndex,
-      endRow: rowIndex,
-      startCol: columnIndex,
-      endCol: columnIndex,
-    });
-  }
-
-  useEffect(() => {
-    function onPointerMove(event: PointerEvent) {
-      const origin = dragRef.current;
-      if (!origin) return;
-      const node = document.elementFromPoint(event.clientX, event.clientY);
-      const cell = node?.closest("[data-grid-cell]");
-      if (!(cell instanceof HTMLElement)) return;
-      const rowIndex = Number(cell.dataset.rowIndex);
-      const columnIndex = Number(cell.dataset.colIndex);
-      if (Number.isNaN(rowIndex) || Number.isNaN(columnIndex)) return;
-      if (toggleRef.current && rowIndex === origin.row && columnIndex === origin.col) return;
-      toggleRef.current = false;
-      anchorRef.current = origin;
-      setSelection({
-        startRow: origin.row,
-        startCol: origin.col,
-        endRow: rowIndex,
-        endCol: columnIndex,
-      });
-    }
-
-    function stopDrag() {
-      const shouldClear = toggleRef.current;
-      dragRef.current = null;
-      toggleRef.current = false;
-      if (shouldClear) {
-        anchorRef.current = null;
-        setSelection(null);
-      }
-    }
-
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", stopDrag);
-    window.addEventListener("pointercancel", stopDrag);
-    return () => {
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", stopDrag);
-      window.removeEventListener("pointercancel", stopDrag);
-    };
-  }, []);
-
-  function copyText() {
-    if (!selection) return "";
-    const { rowMin, rowMax, colMin, colMax } = rangeBounds(selection);
-    const lines: string[] = [];
-    for (let rowIndex = rowMin; rowIndex <= rowMax; rowIndex += 1) {
-      const row = rows[rowIndex];
-      if (!row) continue;
-      const values: string[] = [];
-      for (let columnIndex = colMin; columnIndex <= colMax; columnIndex += 1) {
-        const column = COPY_COLUMNS[columnIndex];
-        if (column) values.push(cellText(row, column.id));
-      }
-      lines.push(values.join("\t"));
-    }
-    return lines.join("\n");
-  }
-
-  async function copySelection() {
-    const text = copyText();
-    if (!text) return;
-    await navigator.clipboard?.writeText(text);
-  }
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "c") return;
-      const active = document.activeElement;
-      const tag = active?.tagName;
-      if (
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        (active instanceof HTMLElement && active.isContentEditable)
-      ) {
-        return;
-      }
-      if (!selection) return;
-      event.preventDefault();
-      void copySelection();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
-
-  useEffect(() => {
-    if (!selection) return;
-    function onPointerDown(event: PointerEvent) {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest("[data-grid-cell], [data-grid-header], [data-selection-toolbar]")) return;
-      anchorRef.current = null;
-      setSelection(null);
-    }
-    window.addEventListener("pointerdown", onPointerDown);
-    return () => window.removeEventListener("pointerdown", onPointerDown);
-  }, [selection]);
-
-  const columns = useMemo(
-    () =>
-      columnHelper.columns([
-        ...COPY_COLUMNS.map((column) =>
-          columnHelper.accessor(column.id, {
-            header: column.label,
-            cell: (info) => {
-              const value = cellText(info.row.original, column.id);
-              if (column.id === "code") {
-                return (
-                  <span className="text-[15px] font-semibold tracking-tight text-[#171717]">
-                    {value}
-                  </span>
-                );
-              }
-              if (column.id === "process") {
-                return (
-                  <span className="inline-flex rounded-md bg-[#e7f0fb] px-1.5 py-0.5 text-[11px] font-medium text-[#0b63ce]">
-                    {value}
-                  </span>
-                );
-              }
-              if (column.id === "seconds" || column.id === "employeeId") {
-                return (
-                  <span className="text-[14px] font-medium tabular-nums text-[#171717]">
-                    {value || "—"}
-                  </span>
-                );
-              }
-              return (
-                <span className="text-[13px] text-[#5c5c5c]">{value || "—"}</span>
-              );
-            },
-          }),
-        ),
-        columnHelper.display({
-          id: "actions",
-          header: () => "Thao tác",
-          cell: (info) => {
-            const row = info.row.original;
-            return (
-              <div className="relative">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Thao tác ${row.code}`}
-                  aria-expanded={menuId === row.id}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setMenuId((current) => (current === row.id ? null : row.id));
-                  }}
-                >
-                  <MoreHorizontalIcon />
-                </Button>
-                {menuId === row.id ? (
-                  <div className="absolute right-0 z-20 mt-1 w-36 rounded-lg border border-border bg-popover p-1 text-sm shadow-lg">
-                    <button
-                      type="button"
-                      className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-muted"
-                      onClick={() => openEdit(row)}
-                    >
-                      Sửa
-                    </button>
-                    <button
-                      type="button"
-                      className="block w-full rounded-md px-2 py-1.5 text-left text-destructive hover:bg-muted"
-                      onClick={() => {
-                        setMenuId(null);
-                        setPendingDelete([row]);
-                      }}
-                    >
-                      Xóa
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            );
-          },
-        }),
-      ]),
-    [menuId],
-  );
-
-  const table = useTable({
-    features: tableFeatureSet,
-    columns,
-    data: rows,
-    getRowId: (row) => row.id,
-  });
-
-  const selectionBounds = selection ? rangeBounds(selection) : null;
-  const selectedRowCount = selectionBounds
-    ? selectionBounds.rowMax - selectionBounds.rowMin + 1
-    : 0;
-  const selectedColCount = selectionBounds
-    ? selectionBounds.colMax - selectionBounds.colMin + 1
-    : 0;
-
-  function clearSelection() {
-    setSelection(null);
-    anchorRef.current = null;
-  }
-
-  function requestDeleteSelection() {
-    if (!selectionBounds) return;
-    const picked = rows.slice(selectionBounds.rowMin, selectionBounds.rowMax + 1);
-    if (!picked.length) return;
-    setPendingDelete(picked);
-  }
-
   function openEdit(row: OrderRow) {
     setMenuId(null);
     setEntryOpen(false);
     setEditing(row);
+  }
+
+  const columns = useMemo<DataColumn<OrderRow>[]>(
+    () => [
+      {
+        id: "code",
+        header: "Mã",
+        copyValue: (row) => row.code,
+        cell: (row) => (
+          <span className="text-[15px] font-semibold tracking-tight text-[#171717]">{row.code}</span>
+        ),
+      },
+      {
+        id: "process",
+        header: "Công đoạn",
+        copyValue: (row) => row.process,
+        cell: (row) => (
+          <span className="inline-flex rounded-md bg-[#e7f0fb] px-1.5 py-0.5 text-[11px] font-medium text-[#0b63ce]">
+            {row.process}
+          </span>
+        ),
+      },
+      {
+        id: "employeeId",
+        header: "Mã NV",
+        copyValue: (row) => row.employeeId,
+        cell: (row) => (
+          <span className="text-[14px] font-medium tabular-nums text-[#171717]">{row.employeeId}</span>
+        ),
+      },
+      {
+        id: "seconds",
+        header: "Giây",
+        copyValue: (row) => row.seconds,
+        cell: (row) => (
+          <span className="text-[14px] font-medium tabular-nums text-[#171717]">{row.seconds || "—"}</span>
+        ),
+      },
+      {
+        id: "enteredAt",
+        header: "Thời gian",
+        copyValue: (row) => formatWhen(row.enteredAt),
+        cell: (row) => (
+          <span className="text-[13px] text-[#5c5c5c]">{formatWhen(row.enteredAt)}</span>
+        ),
+      },
+      {
+        id: "note",
+        header: "Ghi chú",
+        copyValue: (row) => row.note,
+        cell: (row) => (
+          <span className="text-[13px] text-[#5c5c5c]">{row.note || "—"}</span>
+        ),
+      },
+      {
+        id: "actions",
+        header: "Thao tác",
+        cell: (row) => (
+          <div className="relative">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Thao tác ${row.code}`}
+              aria-expanded={menuId === row.id}
+              onClick={(event) => {
+                event.stopPropagation();
+                setMenuId((current) => (current === row.id ? null : row.id));
+              }}
+            >
+              <MoreHorizontalIcon />
+            </Button>
+            {menuId === row.id ? (
+              <div className="absolute right-0 z-20 mt-1 w-36 rounded-lg border border-border bg-popover p-1 text-sm shadow-lg">
+                <button
+                  type="button"
+                  className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                  onClick={() => openEdit(row)}
+                >
+                  Sửa
+                </button>
+                <button
+                  type="button"
+                  className="block w-full rounded-md px-2 py-1.5 text-left text-destructive hover:bg-muted"
+                  onClick={() => {
+                    setMenuId(null);
+                    setPendingDelete([row]);
+                  }}
+                >
+                  Xóa
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ),
+      },
+    ],
+    [menuId],
+  );
+
+  function requestDeleteSelection() {
+    const picked = tableRef.current?.selectedRows() ?? [];
+    if (!picked.length) return;
+    setPendingDelete(picked);
   }
 
   return (
@@ -644,22 +401,22 @@ export function OrderEntryView() {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {selectionBounds ? (
+            {selectionSummary ? (
               <div data-selection-toolbar="" className="flex items-center gap-1">
                 <span className="rounded-full bg-[#f3f3f3] px-3 py-1.5 text-[13px] font-medium text-[#3d3d3d] tabular-nums">
-                  {selectedRowCount}×{selectedColCount}
+                  {selectionSummary.rowCount}×{selectionSummary.columnCount}
                 </span>
                 <button
                   type="button"
                   className="h-9 rounded-lg px-3 text-[13px] text-[#171717] hover:bg-[#f3f3f3]"
-                  onClick={() => void copySelection()}
+                  onClick={() => void tableRef.current?.copy()}
                 >
                   Copy
                 </button>
                 <button
                   type="button"
                   className="h-9 rounded-lg px-3 text-[13px] text-[#171717] hover:bg-[#f3f3f3]"
-                  onClick={clearSelection}
+                  onClick={() => tableRef.current?.clear()}
                 >
                   Bỏ chọn
                 </button>
@@ -775,104 +532,19 @@ export function OrderEntryView() {
             </Button> */}
           </aside>
 
-          <section className="flex h-full min-h-0 flex-col">
-            <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-220 border-collapse text-sm select-none">
-                <thead className="sticky top-0 z-10 bg-white">
-                  {table.getHeaderGroups().map((group) => (
-                    <tr key={group.id} className="border-b border-[#ececec] text-left text-[10px] font-medium tracking-[0.14em] text-[#8a8a8a] uppercase">
-                      {group.headers.map((header) => {
-                        const columnId = header.column.id;
-                        const columnIndex = COPY_COLUMNS.findIndex((column) => column.id === columnId);
-                        const bounds = selection ? rangeBounds(selection) : null;
-                        const active =
-                          bounds != null &&
-                          columnIndex >= 0 &&
-                          bounds.colMin === columnIndex &&
-                          bounds.colMax === columnIndex &&
-                          bounds.rowMin === 0 &&
-                          bounds.rowMax === rows.length - 1;
-                        return (
-                          <th key={header.id} className="px-3 py-2.5 font-medium">
-                            {columnIndex >= 0 ? (
-                              <button
-                                type="button"
-                                data-grid-header=""
-                                className={cn(
-                                  "text-left uppercase hover:text-foreground",
-                                  active && "text-foreground",
-                                )}
-                                onClick={() => selectWholeColumn(columnIndex)}
-                              >
-                                <table.FlexRender header={header} />
-                              </button>
-                            ) : (
-                              <table.FlexRender header={header} />
-                            )}
-                          </th>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </thead>
-                <tbody>
-                  {table.getRowModel().rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={COPY_COLUMNS.length + 1} className="px-3 py-10 text-muted-foreground">
-                        Không có đơn khớp bộ lọc.
-                      </td>
-                    </tr>
-                  ) : (
-                    table.getRowModel().rows.map((row, rowIndex) => (
-                      <tr key={row.id} className="border-b border-[#f0f0f0] last:border-0">
-                        {row.getAllCells().map((cell) => {
-                          const columnId = cell.column.id;
-                          const columnIndex = COPY_COLUMNS.findIndex((column) => column.id === columnId);
-                          const bounds = selection ? rangeBounds(selection) : null;
-                          const picked =
-                            bounds != null &&
-                            columnIndex >= 0 &&
-                            rowIndex >= bounds.rowMin &&
-                            rowIndex <= bounds.rowMax &&
-                            columnIndex >= bounds.colMin &&
-                            columnIndex <= bounds.colMax;
-                          return (
-                            <td
-                              key={cell.id}
-                              data-grid-cell={columnIndex >= 0 ? "" : undefined}
-                              data-row-index={columnIndex >= 0 ? rowIndex : undefined}
-                              data-col-index={columnIndex >= 0 ? columnIndex : undefined}
-                              onPointerDown={
-                                columnIndex >= 0
-                                  ? (event) => {
-                                    if (event.button !== 0) return;
-                                    event.preventDefault();
-                                    beginCellSelection(rowIndex, columnIndex, event.shiftKey);
-                                  }
-                                  : undefined
-                              }
-                              className={cn(
-                                "px-3 py-4 align-middle",
-                                columnIndex >= 0 && "cursor-cell",
-                                picked && "bg-[#e8f1fb]",
-                              )}
-                            >
-                              <table.FlexRender cell={cell} />
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <DataTable
+            ref={tableRef}
+            data={rows}
+            columns={columns}
+            getRowId={(row) => row.id}
+            empty="Không có đơn khớp bộ lọc."
+            onSelectionChange={setSelectionSummary}
+          />
         </div>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-20 flex h-7 items-center justify-end gap-4 border-t border-[#e2e2e2] bg-white px-4 text-[12px] text-[#3d3d3d]">
-        {selectedRowCount > 0 ? <span>{selectedRowCount} hàng</span> : null}
+        {selectionSummary ? <span>{selectionSummary.rowCount} hàng</span> : null}
         <span>{rows.length} đơn</span>
       </div>
 
