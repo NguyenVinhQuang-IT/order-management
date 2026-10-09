@@ -316,6 +316,9 @@ export function OrderEntryView() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const anchorRef = useRef<GridAnchor | null>(null);
   const dragRef = useRef<GridAnchor | null>(null);
+  const selectionRef = useRef<Selection | null>(null);
+  const toggleRef = useRef(false);
+  selectionRef.current = selection;
   const [menuId, setMenuId] = useState<string | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
   const [editing, setEditing] = useState<OrderRow | null>(null);
@@ -344,8 +347,34 @@ export function OrderEntryView() {
     ...PROCESSES.map((name) => ({ id: name, label: name })),
   ];
 
+  function cellIsSelected(rowIndex: number, columnIndex: number) {
+    const current = selectionRef.current;
+    if (!current) return false;
+    const bounds = rangeBounds(current);
+    return (
+      rowIndex >= bounds.rowMin &&
+      rowIndex <= bounds.rowMax &&
+      columnIndex >= bounds.colMin &&
+      columnIndex <= bounds.colMax
+    );
+  }
+
   function selectWholeColumn(columnIndex: number) {
     if (!rows.length) return;
+    const current = selectionRef.current;
+    if (current) {
+      const bounds = rangeBounds(current);
+      const wholeColumn =
+        bounds.colMin === columnIndex &&
+        bounds.colMax === columnIndex &&
+        bounds.rowMin === 0 &&
+        bounds.rowMax === rows.length - 1;
+      if (wholeColumn) {
+        setSelection(null);
+        anchorRef.current = null;
+        return;
+      }
+    }
     anchorRef.current = { row: 0, col: columnIndex };
     setSelection({
       startRow: 0,
@@ -357,6 +386,7 @@ export function OrderEntryView() {
 
   function beginCellSelection(rowIndex: number, columnIndex: number, shiftKey: boolean) {
     if (shiftKey && anchorRef.current) {
+      toggleRef.current = false;
       setSelection({
         startRow: anchorRef.current.row,
         startCol: anchorRef.current.col,
@@ -365,6 +395,12 @@ export function OrderEntryView() {
       });
       return;
     }
+    if (cellIsSelected(rowIndex, columnIndex)) {
+      dragRef.current = { row: rowIndex, col: columnIndex };
+      toggleRef.current = true;
+      return;
+    }
+    toggleRef.current = false;
     anchorRef.current = { row: rowIndex, col: columnIndex };
     dragRef.current = { row: rowIndex, col: columnIndex };
     setSelection({
@@ -385,6 +421,9 @@ export function OrderEntryView() {
       const rowIndex = Number(cell.dataset.rowIndex);
       const columnIndex = Number(cell.dataset.colIndex);
       if (Number.isNaN(rowIndex) || Number.isNaN(columnIndex)) return;
+      if (toggleRef.current && rowIndex === origin.row && columnIndex === origin.col) return;
+      toggleRef.current = false;
+      anchorRef.current = origin;
       setSelection({
         startRow: origin.row,
         startCol: origin.col,
@@ -394,7 +433,13 @@ export function OrderEntryView() {
     }
 
     function stopDrag() {
+      const shouldClear = toggleRef.current;
       dragRef.current = null;
+      toggleRef.current = false;
+      if (shouldClear) {
+        anchorRef.current = null;
+        setSelection(null);
+      }
     }
 
     window.addEventListener("pointermove", onPointerMove);
@@ -449,6 +494,19 @@ export function OrderEntryView() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  useEffect(() => {
+    if (!selection) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("[data-grid-cell], [data-grid-header], [data-selection-toolbar]")) return;
+      anchorRef.current = null;
+      setSelection(null);
+    }
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [selection]);
 
   const columns = useMemo(
     () =>
@@ -541,9 +599,25 @@ export function OrderEntryView() {
     getRowId: (row) => row.id,
   });
 
-  const selectedRowCount = selection
-    ? rangeBounds(selection).rowMax - rangeBounds(selection).rowMin + 1
+  const selectionBounds = selection ? rangeBounds(selection) : null;
+  const selectedRowCount = selectionBounds
+    ? selectionBounds.rowMax - selectionBounds.rowMin + 1
     : 0;
+  const selectedColCount = selectionBounds
+    ? selectionBounds.colMax - selectionBounds.colMin + 1
+    : 0;
+
+  function clearSelection() {
+    setSelection(null);
+    anchorRef.current = null;
+  }
+
+  function requestDeleteSelection() {
+    if (!selectionBounds) return;
+    const picked = rows.slice(selectionBounds.rowMin, selectionBounds.rowMax + 1);
+    if (!picked.length) return;
+    setPendingDelete(picked);
+  }
 
   function openEdit(row: OrderRow) {
     setMenuId(null);
@@ -569,7 +643,35 @@ export function OrderEntryView() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {selectionBounds ? (
+              <div data-selection-toolbar="" className="flex items-center gap-1">
+                <span className="rounded-full bg-[#f3f3f3] px-3 py-1.5 text-[13px] font-medium text-[#3d3d3d] tabular-nums">
+                  {selectedRowCount}×{selectedColCount}
+                </span>
+                <button
+                  type="button"
+                  className="h-9 rounded-lg px-3 text-[13px] text-[#171717] hover:bg-[#f3f3f3]"
+                  onClick={() => void copySelection()}
+                >
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  className="h-9 rounded-lg px-3 text-[13px] text-[#171717] hover:bg-[#f3f3f3]"
+                  onClick={clearSelection}
+                >
+                  Bỏ chọn
+                </button>
+                <button
+                  type="button"
+                  className="h-9 rounded-lg px-3 text-[13px] font-medium text-[#c45c26] hover:bg-[#fff4ee]"
+                  onClick={requestDeleteSelection}
+                >
+                  Xóa đã chọn
+                </button>
+              </div>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -695,6 +797,7 @@ export function OrderEntryView() {
                             {columnIndex >= 0 ? (
                               <button
                                 type="button"
+                                data-grid-header=""
                                 className={cn(
                                   "text-left uppercase hover:text-foreground",
                                   active && "text-foreground",
