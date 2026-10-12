@@ -13,7 +13,19 @@ import { Input } from "@/components/ui/input";
 import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
 import { EMPLOYEES } from "@/data/employees";
-import CoverflowDrag from "@/components/coverflow-drag";
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxClear,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
+} from "@/components/ui/combobox";
 import { EntryFields } from "@/components/orders/entry/entry-fields";
 import { PROCESSES, stageIdForLabel } from "@/components/orders/entry/stages";
 import SloshGauge from "../SloshGauge";
@@ -217,15 +229,12 @@ const SAMPLE: OrderRow[] = [
 
 ];
 
-const CARD_FILTERS = [
-  { id: "", label: "Tất cả", caption: "Nhân viên" },
-  ...EMPLOYEES.map((employee) => ({
-    id: employee.id,
-    label: employee.id,
-    caption: "Số thẻ",
-    name: employee.name,
-  })),
-];
+const CARD_IDS = EMPLOYEES.map((employee) => employee.id);
+
+function cardLabel(id: string) {
+  const employee = EMPLOYEES.find((item) => item.id === id);
+  return employee ? `${employee.id} ${employee.name}` : id;
+}
 
 const fieldClass =
   "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
@@ -241,7 +250,8 @@ export function OrderEntryView() {
   const [process, setProcess] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [cardId, setCardId] = useState("");
+  const [cardIds, setCardIds] = useState<string[]>([]);
+  const cardAnchor = useComboboxAnchor();
   const tableRef = useRef<DataTableHandle<OrderRow>>(null);
   const [selectionSummary, setSelectionSummary] = useState<DataTableSelection | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -260,12 +270,12 @@ export function OrderEntryView() {
       const day = row.enteredAt.slice(0, 10);
       if (from && day < from) return false;
       if (to && day > to) return false;
-      if (cardId && row.employeeId !== cardId) return false;
+      if (cardIds.length > 0 && !cardIds.includes(row.employeeId)) return false;
       if (terms.length === 0) return true;
       const haystack = `${row.code} ${row.employeeId} ${row.note} ${row.process}`.toLowerCase();
       return terms.some((term) => haystack.includes(term));
     });
-  }, [query, process, from, to, cardId]);
+  }, [query, process, from, to, cardIds]);
 
   const processChips = [
     { id: "", label: "Tất cả" },
@@ -491,12 +501,45 @@ export function OrderEntryView() {
               </div>
 
               <FilterGroup label="Số thẻ">
-                <CoverflowDrag
-                  items={CARD_FILTERS}
-                  value={cardId}
-                  onChange={setCardId}
-                  ariaLabel="Lọc theo số thẻ"
-                />
+                <Combobox
+                  items={CARD_IDS}
+                  multiple
+                  value={cardIds}
+                  onValueChange={setCardIds}
+                  itemToStringLabel={cardLabel}
+                >
+                  <ComboboxChips
+                    ref={cardAnchor}
+                    className="w-full min-h-10 border-[#e6e6e6] bg-white pr-1"
+                  >
+                    <ComboboxValue>
+                      {cardIds.map((id) => (
+                        <ComboboxChip key={id} className="tabular-nums">
+                          {id}
+                        </ComboboxChip>
+                      ))}
+                    </ComboboxValue>
+                    <ComboboxChipsInput
+                      placeholder={cardIds.length ? "" : "Chọn số thẻ"}
+                      aria-label="Lọc theo số thẻ"
+                    />
+                    <ComboboxClear aria-label="Xóa số thẻ đã chọn" />
+                  </ComboboxChips>
+                  <ComboboxContent anchor={cardAnchor}>
+                    <ComboboxEmpty>Không có số thẻ khớp.</ComboboxEmpty>
+                    <ComboboxList>
+                      {(id: string) => {
+                        const employee = EMPLOYEES.find((item) => item.id === id);
+                        return (
+                          <ComboboxItem key={id} value={id}>
+                            <span className="font-medium tabular-nums">{id}</span>
+                            <span className="text-[#737373]">{employee?.name}</span>
+                          </ComboboxItem>
+                        );
+                      }}
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
               </FilterGroup>
 
               <SloshGauge

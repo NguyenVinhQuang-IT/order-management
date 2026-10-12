@@ -42,7 +42,7 @@ function rangeBounds(selection: Selection) {
   };
 }
 
-export function DataTable<T>({
+export function DataTable<T extends Record<string, any>>({
   ref,
   data,
   columns: columnDefs,

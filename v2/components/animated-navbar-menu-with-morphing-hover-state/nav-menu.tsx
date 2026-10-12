@@ -1,6 +1,6 @@
 import LiquidMetalButton from "@/components/ui/liquid-metal";
 import { Easing, motion, Transition } from "framer-motion";
-import { ClipboardList, Home, LayoutDashboard, User, User2Icon } from "lucide-react";
+import { ClipboardList, LayoutDashboard, User, User2Icon } from "lucide-react";
 
 const navItems = [
   {
@@ -19,7 +19,7 @@ const navItems = [
 
 export default function NavBar() {
   return (
-    <div className="w-full flex items-center justify-between mt-3 px-10 mb-10">
+    <div className="w-full flex items-center justify-between mt-3 px-10 mb-10 select-none">
       <nav className="flex items-center justify-center">
         <ul className="flex items-center md:gap-4 gap-1 min-h-10">
           {navItems.map((item) => (
