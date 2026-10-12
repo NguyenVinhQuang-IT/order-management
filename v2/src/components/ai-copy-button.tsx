@@ -209,6 +209,10 @@ interface AiCopyButtonProps
   brandColors?: boolean
   /** Callback fired after the primary copy action completes. */
   onCopy?: () => void
+  /** Icon shown on the main button before a copy succeeds. */
+  icon?: React.ReactNode
+  /** When false, the main button does not write the clipboard. */
+  primaryCopies?: boolean
 }
 
 function AiCopyButton({
@@ -219,6 +223,8 @@ function AiCopyButton({
   variant,
   size,
   onCopy,
+  icon,
+  primaryCopies = true,
   className,
   ...props
 }: AiCopyButtonProps) {
@@ -281,7 +287,7 @@ function AiCopyButton({
       {/* Primary copy button */}
       <button
         type="button"
-        onClick={handleCopy}
+        onClick={primaryCopies ? handleCopy : undefined}
         className={cn(
           "inline-flex h-full items-center rounded-l-md outline-none transition-colors",
           "hover:bg-black/5 dark:hover:bg-white/5",
@@ -292,7 +298,7 @@ function AiCopyButton({
         {copied ? (
           <Check className="animate-in zoom-in-50 text-emerald-500 duration-200" />
         ) : (
-          <Copy />
+          icon ?? <Copy />
         )}
         <span>{copied ? "Đã copy" : label}</span>
       </button>

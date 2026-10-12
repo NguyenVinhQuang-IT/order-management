@@ -4,6 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import {
   ClipboardListIcon,
   CopyIcon,
+  DownloadIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
   IdCardIcon,
   MoreHorizontalIcon,
   PlusIcon,
@@ -240,6 +243,11 @@ function cardLabel(id: string) {
 }
 
 const PAGE_SIZES = [50, 100, 200, 300] as const;
+
+const EXPORT_TARGETS: AiTarget[] = [
+  { id: "csv", label: "CSV", icon: <FileTextIcon />, action: () => { } },
+  { id: "excel", label: "Excel", icon: <FileSpreadsheetIcon />, action: () => { } },
+];
 
 const fieldClass =
   "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
@@ -611,6 +619,16 @@ export function OrderEntryView() {
                   >
                     Copy dữ liệu
                   </button>
+                  <AiCopyButton
+                    value=""
+                    label="Xuất dữ liệu"
+                    icon={<DownloadIcon />}
+                    primaryCopies={false}
+                    variant="outline"
+                    size="lg"
+                    className="w-full rounded-lg border-[#e6e6e6] bg-white text-[#171717] shadow-none [&>button:first-child]:min-w-0 [&>button:first-child]:flex-1 [&>button:first-child]:justify-center"
+                    targets={EXPORT_TARGETS}
+                  />
                 </section>
               ) : null}
 
