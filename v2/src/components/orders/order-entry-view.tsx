@@ -285,6 +285,24 @@ export function OrderEntryView() {
     ...PROCESSES.map((name) => ({ id: name, label: name })),
   ];
 
+  const filtersActive =
+    query !== "" ||
+    process !== "" ||
+    from !== "" ||
+    to !== "" ||
+    cardIds.length > 0 ||
+    pageSize !== 50;
+
+  function clearFilters() {
+    setQuery("");
+    setProcess("");
+    setFrom("");
+    setTo("");
+    setCardIds([]);
+    setPageSize(50);
+    tableRef.current?.clear();
+  }
+
   function openEdit(row: OrderRow) {
     setMenuId(null);
     setEntryOpen(false);
@@ -481,7 +499,7 @@ export function OrderEntryView() {
               />
             </label>
 
-            <div className="flex flex-col gap-5">
+            <div className="flex h-full min-h-0 flex-col gap-5">
               <div className="grid grid-cols-2 gap-3">
                 <FilterGroup label="Từ ngày">
                   <Input
@@ -560,20 +578,17 @@ export function OrderEntryView() {
                   className="gap-0 overflow-x-hidden"
                 />
               </FilterGroup>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-auto h-9 w-full rounded-lg border-[#e6e6e6] bg-white text-[13px] font-medium text-[#171717] shadow-none hover:bg-[#f3f3f3]"
+                disabled={!filtersActive}
+                onClick={clearFilters}
+              >
+                Xóa bộ lọc
+              </Button>
             </div>
-            {/* <Button
-              type="button"
-              variant="ghost"
-              className="h-8 justify-start px-0 text-[13px] text-[#737373] hover:bg-transparent hover:text-[#171717]"
-              onClick={() => {
-                setQuery("");
-                setProcess("");
-                setFrom("");
-                setTo("");
-              }}
-            >
-              Xóa bộ lọc
-            </Button> */}
           </aside>
 
           <DataTable
