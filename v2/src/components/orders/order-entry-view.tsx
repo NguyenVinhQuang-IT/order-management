@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/combobox";
 import { EntryFields } from "@/components/orders/entry/entry-fields";
 import { PROCESSES, stageIdForLabel } from "@/components/orders/entry/stages";
-import SloshGauge from "../SloshGauge";
+import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 
 type Kind = "CO" | "PD";
 
@@ -236,6 +236,8 @@ function cardLabel(id: string) {
   return employee ? `${employee.id} ${employee.name}` : id;
 }
 
+const PAGE_SIZES = [50, 100, 200, 300] as const;
+
 const fieldClass =
   "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
 
@@ -251,6 +253,7 @@ export function OrderEntryView() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [cardIds, setCardIds] = useState<string[]>([]);
+  const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(50);
   const cardAnchor = useComboboxAnchor();
   const tableRef = useRef<DataTableHandle<OrderRow>>(null);
   const [selectionSummary, setSelectionSummary] = useState<DataTableSelection | null>(null);
@@ -274,8 +277,8 @@ export function OrderEntryView() {
       if (terms.length === 0) return true;
       const haystack = `${row.code} ${row.employeeId} ${row.note} ${row.process}`.toLowerCase();
       return terms.some((term) => haystack.includes(term));
-    });
-  }, [query, process, from, to, cardIds]);
+    }).slice(0, pageSize);
+  }, [query, process, from, to, cardIds, pageSize]);
 
   const processChips = [
     { id: "", label: "Tất cả" },
@@ -542,23 +545,21 @@ export function OrderEntryView() {
                 </Combobox>
               </FilterGroup>
 
-              <SloshGauge
-                interactive
-                showValue
-                orientation="horizontal"
-                className="w-full border border-[#e6e6e6] text-[#171717]"
-                liquidColor="#171717"
-                glassColor="#f3f3f3"
-                width={280}
-                height={72}
-                radius={18}
-                ticks={4}
-                viscosity={0.8}
-                tilt={0.45}
-                splash={0.42}
-                unit=" đơn"
-                ariaLabel="Volume"
-              />
+              <FilterGroup label="Số lượng">
+                <LiquidTabs
+                  tabs={PAGE_SIZES.map(String)}
+                  value={PAGE_SIZES.indexOf(pageSize)}
+                  variant="toy"
+                  onValueChange={(index) => {
+                    const next = PAGE_SIZES[index];
+                    if (next === undefined || next === pageSize) return;
+                    setPageSize(next);
+                    tableRef.current?.clear();
+                  }}
+                  label="Số lượng hàng"
+                  className="gap-0 overflow-x-hidden"
+                />
+              </FilterGroup>
             </div>
             {/* <Button
               type="button"
