@@ -24,6 +24,7 @@
   "registries": {
     "@cult-ui": "https://cult-ui.com/r/{name}.json",
     "@react-bits": "https://reactbits.dev/r/{name}.json",
-    "@uselayouts": "https://uselayouts.com/r/{name}.json"
+    "@uselayouts": "https://uselayouts.com/r/{name}.json",
+    "@jalco": "https://ui.justinlevine.me/r/{name}.json"
   }
 }
