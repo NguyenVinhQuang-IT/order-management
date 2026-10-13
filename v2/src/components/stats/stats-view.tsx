@@ -55,11 +55,11 @@ export function StatsView() {
 
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-white text-[#171717]">
-      <div className="shrink-0">
+      <div className="shrink-0 [&>div]:mb-3!">
         <NavBar />
       </div>
-      <main className="mx-auto mb-4 flex min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-auto px-4 pt-4 pb-7 md:px-5">
-        <div className="mt-8">
+      <main className="mx-auto flex min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-hidden px-4 pt-1 pb-4 md:px-5">
+        <div className="shrink-0">
           <Drawer>
             <DrawerTrigger asChild>
               <button
@@ -122,7 +122,7 @@ export function StatsView() {
         </div>
 
         <section
-          className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="mt-4 shrink-0 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           aria-label="Chỉ số"
         >
           {METRICS.map((item) => (
@@ -138,20 +138,26 @@ export function StatsView() {
           ))}
         </section>
 
-        <section className="mt-4 grid grid-cols-1 gap-4 desk:grid-cols-3" aria-label="Biểu đồ">
-          <article className="rounded-2xl border border-[#e6e6e6] bg-white px-5 py-4">
-            <h2 className="text-[13px] font-semibold text-[#171717]">Tỷ lệ theo công đoạn</h2>
-            <div className="mt-4">
-              <DonutChart
-                label="Tỷ lệ theo công đoạn"
-                unit="đơn"
-                totalLabel="Tổng"
-                emptyLabel="Chưa có dữ liệu"
-                formatValue={formatCount}
-                groupBelow={0}
-                maxSegments={PROCESS_SHARES.length + 1}
-                data={PROCESS_SHARES}
-              />
+        <section
+          className="mt-4 grid min-h-0 flex-1 basis-0 grid-cols-1 grid-rows-1 gap-4 overflow-hidden desk:grid-cols-3"
+          aria-label="Biểu đồ"
+        >
+          <article className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3">
+            <h2 className="shrink-0 text-[13px] font-semibold text-[#171717]">Tỷ lệ theo công đoạn</h2>
+            <div className="relative mt-3 min-h-0 flex-1">
+              <div className="absolute inset-0">
+                <DonutChart
+                  className="h-full min-h-0"
+                  label="Tỷ lệ theo công đoạn"
+                  unit="đơn"
+                  totalLabel="Tổng"
+                  emptyLabel="Chưa có dữ liệu"
+                  formatValue={formatCount}
+                  groupBelow={0}
+                  maxSegments={PROCESS_SHARES.length + 1}
+                  data={PROCESS_SHARES}
+                />
+              </div>
             </div>
           </article>
         </section>
