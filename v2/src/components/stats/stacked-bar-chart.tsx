@@ -54,12 +54,19 @@ export function StackedBarChart({
   const byKey = new Map(series.map((item) => [item.key, item]));
   const totals = rows.map((row) => row.parts.reduce((sum, part) => sum + part.value, 0));
   const max = niceMax(Math.max(0, ...totals));
-  const slot = 36;
+  const slot = 52;
   const width = Math.max(size.width, PAD.left + PAD.right + rows.length * slot);
   const height = Math.max(size.height, 120);
   const plotW = width - PAD.left - PAD.right;
   const plotH = height - PAD.top - PAD.bottom;
   const ticks = [0, 0.5, 1];
+
+  function barFrame(index: number) {
+    const slotW = plotW / rows.length;
+    const barW = Math.min(56, Math.max(20, slotW * 0.78));
+    const barX = PAD.left + index * slotW + (slotW - barW) / 2;
+    return { barW, barX };
+  }
 
   function showTip(event: MouseEvent<HTMLButtonElement>, next: Omit<Tip, "x" | "y">) {
     const host = hostRef.current;
@@ -100,9 +107,7 @@ export function StackedBarChart({
             );
           })}
           {rows.map((row, index) => {
-            const slotW = plotW / rows.length;
-            const barW = Math.min(22, Math.max(10, slotW * 0.55));
-            const barX = PAD.left + index * slotW + (slotW - barW) / 2;
+            const { barW, barX } = barFrame(index);
             return (
               <text
                 key={row.id}
@@ -118,9 +123,7 @@ export function StackedBarChart({
           })}
         </svg>
         {rows.map((row, index) => {
-          const slotW = plotW / rows.length;
-          const barW = Math.min(22, Math.max(10, slotW * 0.55));
-          const barX = PAD.left + index * slotW + (slotW - barW) / 2;
+          const { barW, barX } = barFrame(index);
           const total = totals[index];
           const barH = max > 0 && total > 0 ? (total / max) * plotH : 0;
           const barY = PAD.top + plotH - barH;
