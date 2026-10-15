@@ -16,6 +16,7 @@
     "cn": "^0.4.0",
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^14.0.0",
+    "jose": "^6.2.12",
     "lucide-react": "^1.52.0",
     "metal-fx": "^2.0.11",
     "motion": "^14.0.0",
