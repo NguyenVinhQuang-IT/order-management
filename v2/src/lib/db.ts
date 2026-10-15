@@ -27,7 +27,6 @@ export function getSql() {
       database: requiredEnv("DATABASE_NAME"),
       username: requiredEnv("DATABASE_USER"),
       password: process.env.DATABASE_PASSWORD ?? "",
-      max: 5,
     });
   }
   return globalForDb.sql;
