@@ -1,4 +1,4 @@
-import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover-state/nav-menu";
+import NavBar from "@/components/nav-menu";
 import { NavigationScreen } from "@/components/navigation-screen";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
