@@ -1,11 +1,16 @@
+"use client";
+
 import LiquidMetalButton from "@/components/ui/liquid-metal";
 import { Easing, motion, Transition } from "framer-motion";
 import { ClipboardList, LayoutDashboard, User, User2Icon } from "lucide-react";
+import Link from "next/link";
+
+const MotionLink = motion.create(Link);
 
 const navItems = [
   {
     label: <span className="flex items-center gap-2"><ClipboardList /><span>Nhập đơn</span></span>,
-    href: "/nhap-don",
+    href: "/",
   },
   {
     label: <span className="flex items-center gap-2"><User /><span>Số thẻ</span></span>,
@@ -52,7 +57,7 @@ const EASE_CUBIC_CONFIG = {
 function NavItem({ item }: { item: (typeof navItems)[0] }) {
   return (
     <li className="text-xs md:text-base font-semibold">
-      <motion.a
+      <MotionLink
         href={item.href}
         className="relative px-2 py-2 rounded-md overflow-hidden block"
         initial="initial"
@@ -131,7 +136,7 @@ function NavItem({ item }: { item: (typeof navItems)[0] }) {
         >
           {item.label}
         </motion.span>
-      </motion.a>
+      </MotionLink>
     </li>
   );
 }

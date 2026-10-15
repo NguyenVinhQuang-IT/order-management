@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { SlidersHorizontalIcon } from "lucide-react";
-import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover-state/nav-menu";
 import { DonutChart } from "@/components/arc/donut-chart/donut-chart";
 import { Drawer, DrawerContent, DrawerTrigger } from "@/components/arc/drawer/drawer";
 import { PROCESSES } from "@/components/orders/entry/stages";
@@ -92,11 +91,7 @@ export function StatsView() {
   const barRows = barGroup === "day" ? BARS_BY_DAY : BARS_BY_CARD;
 
   return (
-    <div className="flex h-svh flex-col overflow-hidden bg-white text-[#171717]">
-      <div className="shrink-0 [&>div]:mb-3!">
-        <NavBar />
-      </div>
-      <main className="mx-auto flex min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-hidden px-4 pt-1 pb-4 md:px-5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-hidden px-4 pt-1 pb-4 md:px-5">
         <div className="shrink-0">
           <Drawer>
             <DrawerTrigger asChild>
@@ -224,7 +219,6 @@ export function StatsView() {
           </article>
         </section>
       </main>
-    </div>
   );
 }
 

@@ -1,10 +1,5 @@
-import type { Metadata } from "next";
-import { OrderEntryView } from "@/components/orders/order-entry-view";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Nhập đơn",
-};
-
-export default function OrderEntryPage() {
-  return <OrderEntryView />;
+export default function NhapDonPage() {
+  redirect("/");
 }

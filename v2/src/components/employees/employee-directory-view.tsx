@@ -2,7 +2,6 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { MoreHorizontalIcon, PlusIcon, UserRoundIcon } from "lucide-react";
-import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover-state/nav-menu";
 import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelection } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -119,11 +118,8 @@ export function EmployeeDirectoryView() {
   );
 
   return (
-    <div className="flex h-svh flex-col overflow-hidden bg-white text-[#171717]">
-      <div className="shrink-0">
-        <NavBar />
-      </div>
-      <div className="mx-auto flex mb-4 min-h-0 w-full max-w-[1760px] flex-1 flex-col px-4 pt-4 pb-7 md:px-5">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+    <div className="mx-auto flex mb-4 h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col px-4 pt-4 pb-7 md:px-5">
         <header className="flex shrink-0 flex-col gap-4 border-b border-[#ececec] pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-8 items-center justify-center rounded-full border border-[#e6e6e6] bg-white text-[#171717]">

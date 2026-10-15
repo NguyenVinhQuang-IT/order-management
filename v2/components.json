@@ -26,6 +26,7 @@
     "@react-bits": "https://reactbits.dev/r/{name}.json",
     "@uselayouts": "https://uselayouts.com/r/{name}.json",
     "@jalco": "https://ui.justinlevine.me/r/{name}.json",
-    "@uiarc": "https://uiarc.dev/r/{name}.json"
+    "@uiarc": "https://uiarc.dev/r/{name}.json",
+    "@loading-ui": "https://loading-ui.com/r/{name}.json"
   }
 }
