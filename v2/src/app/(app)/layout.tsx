@@ -1,4 +1,5 @@
 import NavBar from "../../../components/animated-navbar-menu-with-morphing-hover-state/nav-menu";
+import { NavigationScreen } from "@/components/navigation-screen";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -6,7 +7,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="shrink-0">
         <NavBar />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      <NavigationScreen>{children}</NavigationScreen>
     </div>
   );
 }

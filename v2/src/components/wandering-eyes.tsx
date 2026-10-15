@@ -121,7 +121,7 @@ function WanderingEyes({
                   "radial-gradient(circle calc(var(--loading-ui-wandering-eyes-eye) * var(--loading-ui-wandering-eyes-pupil-scale)), var(--pupil-color) 100%, transparent 0)",
                 backgroundRepeat: "no-repeat",
                 animation:
-                  "loading-ui-wandering-eyes-move var(--duration, 10s) infinite, loading-ui-wandering-eyes-blink var(--duration, 10s) infinite",
+                  "loading-ui-wandering-eyes-move var(--duration, 2.5s) infinite, loading-ui-wandering-eyes-blink var(--duration, 2.5s) infinite",
               }}
             />
           ))}
