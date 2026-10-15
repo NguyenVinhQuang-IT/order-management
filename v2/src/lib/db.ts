@@ -1,7 +1,9 @@
 import { SQL } from "bun";
+import { drizzle, type BunSQLDatabase } from "drizzle-orm/bun-sql";
 
 const globalForDb = globalThis as unknown as {
   sql?: SQL;
+  db?: BunSQLDatabase;
 };
 
 function requiredEnv(name: string): string {
@@ -29,4 +31,11 @@ export function getSql() {
     });
   }
   return globalForDb.sql;
+}
+
+export function getDb() {
+  if (!globalForDb.db) {
+    globalForDb.db = drizzle({ client: getSql() });
+  }
+  return globalForDb.db;
 }
