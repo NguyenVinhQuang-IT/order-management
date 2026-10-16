@@ -36,7 +36,3 @@ export const EMPLOYEES: Employee[] = [
   { id: "304836", name: "Nguyễn Vinh Quang", pbb: "PBB0015", pba: "PBA0017", role: "employee" },
   { id: "304839", name: "Nguyễn Anh Thư", pbb: "PBB0024", pba: "PBA0018", role: "employee" },
 ];
-
-export function roleLabel(role: Employee["role"]) {
-  return role === "manager" ? "Quản lý" : "Nhân viên";
-}
