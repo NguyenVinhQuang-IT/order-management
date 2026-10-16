@@ -11,6 +11,8 @@ import {
   MoreHorizontalIcon,
   PlusIcon,
 } from "lucide-react";
+import { BaseDialog } from "@/components/base-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelection } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -668,8 +670,14 @@ export function OrderEntryView({ cards }: OrderEntryViewProps) {
       {secondsOpen ? <SecondsDialog onClose={() => setSecondsOpen(false)} /> : null}
       {pendingDelete ? (
         <ConfirmDialog
-          rows={pendingDelete}
+          title="Xóa đơn hàng"
+          description={
+            pendingDelete.length === 1
+              ? `Xóa đơn ${pendingDelete[0]?.code}? Thao tác này không hoàn tác được.`
+              : `Xóa ${pendingDelete.length} đơn đã chọn? Thao tác này không hoàn tác được.`
+          }
           onClose={() => setPendingDelete(null)}
+          onConfirm={() => setPendingDelete(null)}
         />
       ) : null}
       {copyOpen ? (
@@ -712,7 +720,7 @@ function EntryDialog({
   const stageId = stageIdForLabel(process);
 
   return (
-    <Overlay onClose={onClose} title={order ? "Sửa đơn" : "Nhập đơn"}>
+    <BaseDialog onClose={onClose} title={order ? "Sửa đơn" : "Nhập đơn"}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -760,7 +768,7 @@ function EntryDialog({
           <Button type="submit">Lưu</Button>
         </div>
       </form>
-    </Overlay>
+    </BaseDialog>
   );
 }
 
@@ -770,7 +778,7 @@ function SecondsDialog({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <Overlay onClose={onClose} title="Tùy chỉnh giây">
+    <BaseDialog onClose={onClose} title="Tùy chỉnh giây">
       <form
         className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1"
         onSubmit={(event) => {
@@ -801,7 +809,7 @@ function SecondsDialog({ onClose }: { onClose: () => void }) {
           <Button type="submit">Lưu</Button>
         </div>
       </form>
-    </Overlay>
+    </BaseDialog>
   );
 }
 
@@ -837,7 +845,7 @@ function CopyDataDialog({
   const title = kind === "codes" ? "Toàn bộ mã" : "Toàn bộ số thẻ";
 
   return (
-    <Overlay onClose={onClose} title={title}>
+    <BaseDialog onClose={onClose} title={title}>
       <p className="mb-2 text-[13px] text-[#737373]">{lines.length} dòng</p>
       <textarea
         readOnly
@@ -856,61 +864,6 @@ function CopyDataDialog({
           targets={targets}
         />
       </div>
-    </Overlay>
-  );
-}
-
-function ConfirmDialog({
-  rows,
-  onClose,
-}: {
-  rows: OrderRow[];
-  onClose: () => void;
-}) {
-  const label =
-    rows.length === 1
-      ? `Xóa đơn ${rows[0]?.code}? Thao tác này không hoàn tác được.`
-      : `Xóa ${rows.length} đơn đã chọn? Thao tác này không hoàn tác được.`;
-
-  return (
-    <Overlay onClose={onClose} title="Xóa đơn hàng">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <div className="mt-6 flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Hủy
-        </Button>
-        <Button type="button" variant="destructive" onClick={onClose}>
-          Xóa
-        </Button>
-      </div>
-    </Overlay>
-  );
-}
-
-function Overlay({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
-      onMouseDown={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="w-full max-w-lg rounded-2xl border border-border bg-popover p-5 shadow-2xl"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <h2 className="mb-4 text-lg font-semibold">{title}</h2>
-        {children}
-      </div>
-    </div>
+    </BaseDialog>
   );
 }
