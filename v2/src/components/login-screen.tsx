@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronLeftIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -13,21 +14,19 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { ICE, MeshShader } from "@/components/login/mesh-shader";
+import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/lib/session-cookie";
+import type { LoginFieldErrors, LoginRole } from "@/types/login-screen";
 
 const EMPLOYEE_ID_PATTERN = /^\d{1,20}$/;
 
-const ROLES = [
+const ROLES: { id: LoginRole; label: string }[] = [
   { id: "employee", label: "Nhân viên" },
   { id: "manager", label: "Quản lý" },
-] as const;
+];
 
-type RoleId = (typeof ROLES)[number]["id"];
-
-type FieldErrors = {
-  role?: string;
-  employeeId?: string;
-  password?: string;
-};
+function writeSessionCookie(token: string) {
+  document.cookie = `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}; SameSite=Lax`;
+}
 
 export function LoginScreen() {
   return (
@@ -132,14 +131,16 @@ function RightPanel() {
 }
 
 function SignInForm() {
-  const [role, setRole] = useState<RoleId | "">("");
+  const router = useRouter();
+  const [role, setRole] = useState<LoginRole | "">("");
   const [employeeId, setEmployeeId] = useState("");
   const [password, setPassword] = useState("");
   const [reveal, setReveal] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [pending, setPending] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
 
-  function validate(): FieldErrors {
-    const next: FieldErrors = {};
+  function validate(): LoginFieldErrors {
+    const next: LoginFieldErrors = {};
     if (!ROLES.some((item) => item.id === role)) {
       next.role = "Chọn vai trò.";
     }
@@ -155,10 +156,32 @@ function SignInForm() {
     return next;
   }
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const next = validate();
     setFieldErrors(next);
+    if (Object.keys(next).length > 0 || !role) return;
+
+    setPending(true);
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: Number(employeeId), password, role }),
+      });
+      const body = (await response.json()) as { status?: string; message?: string; token?: string };
+      if (body.status !== "success" || !body.token) {
+        setFieldErrors({ form: body.message || "Có lỗi xảy ra" });
+        return;
+      }
+      writeSessionCookie(body.token);
+      router.push(role === "manager" ? "/employee" : "/");
+      router.refresh();
+    } catch {
+      setFieldErrors({ form: "Có lỗi xảy ra" });
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -277,8 +300,10 @@ function SignInForm() {
         ) : null}
       </Field>
 
-      <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-full">
-        Đăng nhập
+      {fieldErrors.form ? <FieldError>{fieldErrors.form}</FieldError> : null}
+
+      <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-full" disabled={pending}>
+        {pending ? "Đang đăng nhập" : "Đăng nhập"}
       </Button>
     </form>
   );

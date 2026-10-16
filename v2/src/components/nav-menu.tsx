@@ -1,9 +1,13 @@
 "use client";
 
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import LiquidMetalButton from "@/components/ui/liquid-metal";
+import { clearSessionCookie } from "@/lib/session-cookie";
 import { Easing, motion, Transition } from "framer-motion";
 import { ClipboardList, LayoutDashboard, User, User2Icon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 const MotionLink = motion.create(Link);
 
@@ -23,6 +27,9 @@ const navItems = [
 ];
 
 export default function NavBar() {
+  const router = useRouter();
+  const [confirmLogout, setConfirmLogout] = useState(false);
+
   return (
     <div className="w-full flex items-center justify-between mt-3 px-10 mb-10 select-none">
       <nav className="flex items-center justify-center">
@@ -36,8 +43,25 @@ export default function NavBar() {
         <LiquidMetalButton size="sm" metalConfig={{
           speed: 2,
         }}><span className="flex items-center gap-2"><User2Icon /> Quản lý</span></LiquidMetalButton>
-        <button className="hover:text-gray-500">Đăng xuất</button>
+        <button type="button" className="hover:text-gray-500" onClick={() => setConfirmLogout(true)}>
+          Đăng xuất
+        </button>
       </div>
+      {confirmLogout ? (
+        <ConfirmDialog
+          title="Đăng xuất"
+          description="Bạn sẽ cần đăng nhập lại để tiếp tục."
+          confirmLabel="Đăng xuất"
+          pendingLabel="Đang đăng xuất"
+          onClose={() => setConfirmLogout(false)}
+          onConfirm={() => {
+            clearSessionCookie();
+            setConfirmLogout(false);
+            router.push("/login");
+            router.refresh();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

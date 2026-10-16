@@ -155,6 +155,32 @@ export async function listEmployees(): Promise<EmployeeRecord[]> {
   return rows.map(toRecord);
 }
 
+
+export async function authenticateEmployee(
+  id: number,
+  password: string,
+  role: string,
+): Promise<EmployeeRecord> {
+  const INVALID_LOGIN = "Thông tin đăng nhập không đúng.";
+
+  if (!Number.isInteger(id) || id <= 0 || !password || !isEmployeeRole(role)) {
+    throw new EmployeeError(INVALID_LOGIN, 401);
+  }
+  const rows = await getDb()
+    .select({
+      ...employeeColumns,
+      passwordHash: employeeTable.passwordHash,
+    })
+    .from(employeeTable)
+    .where(eq(employeeTable.id, id))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.role !== role) throw new EmployeeError(INVALID_LOGIN, 401);
+  const matches = await Bun.password.verify(password, row.passwordHash);
+  if (!matches) throw new EmployeeError(INVALID_LOGIN, 401);
+  return toRecord(row);
+}
+
 export async function getEmployee(id: number): Promise<EmployeeRecord | null> {
   const rows = await getDb()
     .select(employeeColumns)

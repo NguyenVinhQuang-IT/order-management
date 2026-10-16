@@ -1,10 +1,8 @@
+import { SESSION_MAX_AGE_SECONDS } from "@/lib/session-cookie";
 import type { SessionClaims, SessionJwtPayload, SessionRole } from "@/types/session-token";
 import { errors, jwtVerify, SignJWT } from "jose";
 
-/** Phiên đăng nhập sống 30 ngày. Cookie Max-Age dùng cùng số này. */
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
-
-export const SESSION_COOKIE = "session";
+export { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/lib/session-cookie";
 
 const ALGORITHM = "HS256";
 
