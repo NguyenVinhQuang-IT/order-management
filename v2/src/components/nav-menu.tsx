@@ -1,10 +1,11 @@
 "use client";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import LiquidMetalButton from "@/components/ui/liquid-metal";
 import { clearSessionCookie } from "@/lib/session-cookie";
+import { roleLabel } from "@/lib/utils";
+import type { NavBarProps } from "@/types/nav-menu";
 import { Easing, motion, Transition } from "framer-motion";
-import { ClipboardList, LayoutDashboard, User, User2Icon } from "lucide-react";
+import { ClipboardList, LayoutDashboard, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -26,7 +27,7 @@ const navItems = [
   },
 ];
 
-export default function NavBar() {
+export default function NavBar({ account }: NavBarProps) {
   const router = useRouter();
   const [confirmLogout, setConfirmLogout] = useState(false);
 
@@ -40,10 +41,18 @@ export default function NavBar() {
         </ul>
       </nav>
       <div className="flex items-center gap-3">
-        <LiquidMetalButton size="sm" metalConfig={{
-          speed: 2,
-        }}><span className="flex items-center gap-2"><User2Icon /> Quản lý</span></LiquidMetalButton>
-        <button type="button" className="hover:text-gray-500" onClick={() => setConfirmLogout(true)}>
+        {account ? (
+          <span className="flex items-center gap-2 py-1 pr-3 pl-1 border rounded-md">
+            <img src={"https://api.dicebear.com/10.x/lorelei/svg?seed=" + account.name} width={50} alt="" />
+            <div className="flex flex-col">
+              <span className="text-sm font-medium text-[#171717]">{account.name}</span>
+              <span className="text-[0.7em] text-gray-500">{roleLabel(account.role)}</span>
+            </div>
+          </span>
+        ) : (
+          <span className="text-sm text-[#737373]">Chưa đăng nhập</span>
+        )}
+        <button type="button" className="hover:opacity-50 text-red-500" onClick={() => setConfirmLogout(true)}>
           Đăng xuất
         </button>
       </div>

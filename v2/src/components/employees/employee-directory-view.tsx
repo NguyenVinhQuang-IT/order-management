@@ -56,18 +56,18 @@ export function EmployeeDirectoryView({ employees }: EmployeeDirectoryViewProps)
     try {
       const message = editing
         ? await updateEmployee(editing.id, {
-            name,
-            role: values.role,
-            scanCodes,
-            password: values.password.trim() || undefined,
-          })
+          name,
+          role: values.role,
+          scanCodes,
+          password: values.password.trim() || undefined,
+        })
         : await createEmployee({
-            id: Number(values.id),
-            name,
-            role: values.role,
-            scanCodes,
-            password: values.password,
-          });
+          id: Number(values.id),
+          name,
+          role: values.role,
+          scanCodes,
+          password: values.password,
+        });
       sileo.success({
         title: message,
         description: editing ? name : `${name} · số thẻ ${values.id}`,
@@ -111,7 +111,7 @@ export function EmployeeDirectoryView({ employees }: EmployeeDirectoryViewProps)
       id: "name",
       header: "Tên",
       copyValue: (row) => row.name,
-      cell: (row) => <span className="text-[14px] text-[#171717]">{row.name}</span>,
+      cell: (row) => <span className="text-[14px] text-[#171717] flex items-center gap-2"><img src={"https://api.dicebear.com/10.x/lorelei/svg?seed=" + row.name} width={50} /> {row.name}</span>,
     },
     {
       id: "code",
