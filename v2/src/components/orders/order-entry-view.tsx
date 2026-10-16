@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
-import { EMPLOYEES } from "@/data/employees";
+import type { OrderEntryViewProps } from "@/types/order-entry-view";
 import {
   Combobox,
   ComboboxChip,
@@ -234,13 +234,6 @@ const SAMPLE: OrderRow[] = [
 
 ];
 
-const CARD_IDS = EMPLOYEES.map((employee) => employee.id);
-
-function cardLabel(id: string) {
-  const employee = EMPLOYEES.find((item) => item.id === id);
-  return employee ? `${employee.id} ${employee.name}` : id;
-}
-
 const PAGE_SIZES = [50, 100, 200, 300] as const;
 
 const EXPORT_TARGETS: AiTarget[] = [
@@ -257,7 +250,12 @@ function formatWhen(iso: string) {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function OrderEntryView() {
+export function OrderEntryView({ cards }: OrderEntryViewProps) {
+  function cardLabel(id: string) {
+    const employee = cards.find((item) => item.id === id);
+    return employee ? `${employee.id} ${employee.name}` : id;
+  }
+
   const [query, setQuery] = useState("");
   const [process, setProcess] = useState("");
   const [from, setFrom] = useState("");
@@ -284,12 +282,11 @@ export function OrderEntryView() {
       const day = row.enteredAt.slice(0, 10);
       if (from && day < from) return false;
       if (to && day > to) return false;
-      if (cardIds.length > 0 && !cardIds.includes(row.employeeId)) return false;
       if (terms.length === 0) return true;
       const haystack = `${row.code} ${row.employeeId} ${row.note} ${row.process}`.toLowerCase();
       return terms.some((term) => haystack.includes(term));
     });
-  }, [query, process, from, to, cardIds]);
+  }, [query, process, from, to]);
 
   const rows = useMemo(() => matched.slice(0, pageSize), [matched, pageSize]);
 
@@ -549,7 +546,7 @@ export function OrderEntryView() {
 
               <FilterGroup label="Số thẻ">
                 <Combobox
-                  items={CARD_IDS}
+                  items={cards.map((card) => card.id)}
                   multiple
                   value={cardIds}
                   onValueChange={setCardIds}
@@ -576,7 +573,7 @@ export function OrderEntryView() {
                     <ComboboxEmpty>Không có số thẻ khớp.</ComboboxEmpty>
                     <ComboboxList>
                       {(id: string) => {
-                        const employee = EMPLOYEES.find((item) => item.id === id);
+                        const employee = cards.find((item) => item.id === id);
                         return (
                           <ComboboxItem key={id} value={id}>
                             <span className="font-medium tabular-nums">{id}</span>
