@@ -1,5 +1,6 @@
 import { apiError, apiResult } from "@/lib/api-result";
 import { EmployeeError, deleteEmployees, getEmployee, parseEmployeeUpdate, updateEmployee } from "@/lib/employees";
+import { requireManager } from "@/lib/require-manager";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,7 @@ function readId(value: string) {
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
+    await requireManager();
     const employee = await getEmployee(readId((await context.params).id));
     if (!employee) return apiResult(404, "Không tìm thấy nhân viên.");
     return apiResult(200, "", employee);
@@ -23,6 +25,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
 export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
+    await requireManager();
     const id = readId((await context.params).id);
     const employee = await updateEmployee(id, parseEmployeeUpdate(await request.json()));
     return apiResult(200, "Đã sửa nhân viên.", employee);
@@ -33,6 +36,7 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
 
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
+    await requireManager();
     const id = readId((await context.params).id);
     const deleted = await deleteEmployees([id]);
     if (!deleted.includes(id)) return apiResult(404, "Không tìm thấy nhân viên.");
