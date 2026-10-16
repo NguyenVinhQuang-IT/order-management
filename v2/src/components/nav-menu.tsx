@@ -16,14 +16,17 @@ const navItems = [
   {
     label: <span className="flex items-center gap-2"><ClipboardList /><span>Nhập đơn</span></span>,
     href: "/",
+    managerOnly: false,
   },
   {
     label: <span className="flex items-center gap-2"><User /><span>Số thẻ</span></span>,
     href: "/employee",
+    managerOnly: true,
   },
   {
     label: <span className="flex items-center gap-2"><LayoutDashboard /><span>Thống kê</span></span>,
     href: "/dashboard",
+    managerOnly: true,
   },
 ];
 
@@ -35,9 +38,11 @@ export default function NavBar({ account }: NavBarProps) {
     <div className="w-full flex items-center justify-between mt-3 px-10 mb-10 select-none">
       <nav className="flex items-center justify-center">
         <ul className="flex items-center md:gap-4 gap-1 min-h-10">
-          {navItems.map((item) => (
-            <NavItem key={item.href} item={item} />
-          ))}
+          {navItems
+            .filter((item) => !item.managerOnly || account?.role === "manager")
+            .map((item) => (
+              <NavItem key={item.href} item={item} />
+            ))}
         </ul>
       </nav>
       <div className="flex items-center gap-3">
