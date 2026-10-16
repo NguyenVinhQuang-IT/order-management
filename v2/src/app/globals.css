@@ -137,3 +137,7 @@
     @apply font-sans;
     }
 }
+
+[data-sileo-viewport] [data-sileo-description] {
+  text-align: center;
+}

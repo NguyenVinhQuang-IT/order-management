@@ -16,6 +16,7 @@ import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelecti
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { roleLabel } from "@/lib/utils";
+import { sileo, Toaster } from "sileo";
 
 function staffCode(employee: EmployeeRecord) {
   return employee.scanCodes.join(", ");
@@ -52,29 +53,49 @@ export function EmployeeDirectoryView({ employees }: EmployeeDirectoryViewProps)
   async function saveEmployee(values: EmployeeFormValues) {
     const scanCodes = scanCodesFromInput(values.scanCodes);
     const name = values.name.trim();
-    if (editing) {
-      await updateEmployee(editing.id, {
-        name,
-        role: values.role,
-        scanCodes,
-        password: values.password.trim() || undefined,
+    try {
+      const message = editing
+        ? await updateEmployee(editing.id, {
+            name,
+            role: values.role,
+            scanCodes,
+            password: values.password.trim() || undefined,
+          })
+        : await createEmployee({
+            id: Number(values.id),
+            name,
+            role: values.role,
+            scanCodes,
+            password: values.password,
+          });
+      sileo.success({
+        title: message,
+        description: editing ? name : `${name} · số thẻ ${values.id}`,
       });
-    } else {
-      await createEmployee({
-        id: Number(values.id),
-        name,
-        role: values.role,
-        scanCodes,
-        password: values.password,
+      router.refresh();
+    } catch (reason) {
+      sileo.error({
+        title: "Không lưu được",
+        description: reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra",
       });
+      throw reason;
     }
-    router.refresh();
   }
 
   async function deleteEmployees(ids: number[]) {
-    await removeEmployees(ids);
-    tableRef.current?.clear();
-    router.refresh();
+    const names = employees.filter((employee) => ids.includes(employee.id)).map((employee) => employee.name);
+    try {
+      const message = await removeEmployees(ids);
+      tableRef.current?.clear();
+      sileo.success({ title: message, description: names.join(", ") });
+      router.refresh();
+    } catch (reason) {
+      sileo.error({
+        title: "Không xóa được",
+        description: reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra",
+      });
+      throw reason;
+    }
   }
 
   const columns: DataColumn<EmployeeRecord>[] = [
@@ -265,6 +286,7 @@ export function EmployeeDirectoryView({ employees }: EmployeeDirectoryViewProps)
           }}
         />
       ) : null}
+      <Toaster position="top-center" theme="light" options={{ duration: 3000 }} />
     </div>
   );
 }
