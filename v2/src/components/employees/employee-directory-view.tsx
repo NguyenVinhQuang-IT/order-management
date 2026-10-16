@@ -3,12 +3,12 @@
 import { createEmployee, removeEmployees, updateEmployee } from "@/lib/employee-api";
 import type { EmployeeRecord } from "@/types/employee";
 import type {
-  ConfirmDialogProps,
   EmployeeDialogProps,
   EmployeeDirectoryViewProps,
   EmployeeFormValues,
-  OverlayProps,
 } from "@/types/employee-directory-view";
+import { BaseDialog } from "@/components/base-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { MoreHorizontalIcon, PlusIcon, UserRoundIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -252,7 +252,12 @@ export function EmployeeDirectoryView({ employees }: EmployeeDirectoryViewProps)
       ) : null}
       {pendingDelete ? (
         <ConfirmDialog
-          rows={pendingDelete}
+          title="Xóa nhân viên"
+          description={
+            pendingDelete.length === 1
+              ? `Xóa ${pendingDelete[0]?.name}? Thao tác này không hoàn tác được.`
+              : `Xóa ${pendingDelete.length} nhân viên đã chọn? Thao tác này không hoàn tác được.`
+          }
           onClose={() => setPendingDelete(null)}
           onConfirm={async () => {
             await deleteEmployees(pendingDelete.map((row) => row.id));
@@ -274,7 +279,7 @@ function EmployeeDialog({ employee, onClose, onSave }: EmployeeDialogProps) {
   const [pending, setPending] = useState(false);
 
   return (
-    <Overlay onClose={onClose} title={employee ? "Sửa nhân viên" : "Thêm nhân viên"}>
+    <BaseDialog onClose={onClose} title={employee ? "Sửa nhân viên" : "Thêm nhân viên"}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -343,63 +348,6 @@ function EmployeeDialog({ employee, onClose, onSave }: EmployeeDialogProps) {
           </Button>
         </div>
       </form>
-    </Overlay>
-  );
-}
-
-function ConfirmDialog({ rows, onClose, onConfirm }: ConfirmDialogProps) {
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-  const label =
-    rows.length === 1
-      ? `Xóa ${rows[0]?.name}? Thao tác này không hoàn tác được.`
-      : `Xóa ${rows.length} nhân viên đã chọn? Thao tác này không hoàn tác được.`;
-
-  return (
-    <Overlay onClose={onClose} title="Xóa nhân viên">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
-      <div className="mt-6 flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
-          Hủy
-        </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          disabled={pending}
-          onClick={() => {
-            setPending(true);
-            setError("");
-            void onConfirm()
-              .catch((reason: unknown) => {
-                setError(reason instanceof Error ? reason.message : "Có lỗi xảy ra");
-                setPending(false);
-              });
-          }}
-        >
-          {pending ? "Đang xóa" : "Xóa"}
-        </Button>
-      </div>
-    </Overlay>
-  );
-}
-
-function Overlay({ title, onClose, children }: OverlayProps) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
-      onMouseDown={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="w-full max-w-lg rounded-2xl border border-border bg-popover p-5 shadow-2xl"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <h2 className="mb-4 text-lg font-semibold">{title}</h2>
-        {children}
-      </div>
-    </div>
+    </BaseDialog>
   );
 }
