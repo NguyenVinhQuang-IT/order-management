@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ClipboardListIcon, CopyIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, IdCardIcon, MoreHorizontalIcon, PlusIcon, } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, ClipboardListIcon, CopyIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, IdCardIcon, MoreHorizontalIcon, PlusIcon, } from "lucide-react";
 import { BaseDialog } from "@/components/base-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelection } from "@/components/data-table";
@@ -381,14 +381,18 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
             </div>
           </aside>
 
-          <DataTable
-            ref={tableRef}
-            data={orders}
-            columns={columns}
-            getRowId={(row) => row.id}
-            empty="Dữ liệu rỗng."
-            onSelectionChange={setSelectionSummary}
-          />
+          <div className="flex h-full min-h-0 min-w-0">
+            <DataTable
+              ref={tableRef}
+              data={orders}
+              columns={columns}
+              getRowId={(row) => row.id}
+              empty="Dữ liệu rỗng."
+              onSelectionChange={setSelectionSummary}
+              className="min-w-0 flex-1"
+            />
+            <OrderPageRail />
+          </div>
         </div>
       </div>
 
@@ -424,6 +428,54 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
       ) : null}
       {copyOpen ? <CopyDataDialog onClose={() => setCopyOpen(false)} /> : null}
     </div>
+  );
+}
+
+
+function OrderPageRail() {
+  const MOCK_PAGE_COUNT = 4;
+  const [page, setPage] = useState(1);
+
+  return (
+    <nav aria-label="Phân trang" className="ml-2 flex h-full min-h-0 w-12 shrink-0 flex-col items-center gap-1 overflow-hidden select-none">
+      <button
+        type="button"
+        aria-label="Trang trước"
+        disabled={page <= 1}
+        onClick={() => setPage((current) => Math.max(1, current - 1))}
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#e6e6e6] bg-white text-[#171717] hover:bg-[#f3f3f3] disabled:pointer-events-none disabled:text-[#c4c4c4]"
+      >
+        <ChevronUpIcon className="size-4" />
+      </button>
+      <div className="my-4 flex min-h-0 w-full flex-1 flex-col items-center gap-4 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {Array.from({ length: MOCK_PAGE_COUNT }, (_, index) => index + 1).map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-label={`Trang ${item}`}
+            aria-current={item === page ? "page" : undefined}
+            onClick={() => setPage(item)}
+            className={cn(
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[13px] tabular-nums",
+              item === page
+                ? "border-[#171717] bg-[#171717] font-medium text-white"
+                : "border-[#e6e6e6] bg-white text-[#171717] hover:bg-[#f3f3f3]",
+            )}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        aria-label="Trang sau"
+        disabled={page >= MOCK_PAGE_COUNT}
+        onClick={() => setPage((current) => Math.min(MOCK_PAGE_COUNT, current + 1))}
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#e6e6e6] bg-white text-[#171717] hover:bg-[#f3f3f3] disabled:pointer-events-none disabled:text-[#c4c4c4]"
+      >
+        <ChevronDownIcon className="size-4" />
+      </button>
+    </nav>
   );
 }
 
