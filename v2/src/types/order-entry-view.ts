@@ -13,7 +13,14 @@ export type OrderCardOption = {
   name: string;
 };
 
+export type OrderProcessOption = {
+  id: string;
+  name: string;
+  seconds: string;
+};
+
 export type OrderEntryViewProps = {
   cards: OrderCardOption[];
+  processes: OrderProcessOption[];
   orders: OrderRow[];
 };

@@ -1,16 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import {
-  ClipboardListIcon,
-  CopyIcon,
-  DownloadIcon,
-  FileSpreadsheetIcon,
-  FileTextIcon,
-  IdCardIcon,
-  MoreHorizontalIcon,
-  PlusIcon,
-} from "lucide-react";
+import { ClipboardListIcon, CopyIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, IdCardIcon, MoreHorizontalIcon, PlusIcon, } from "lucide-react";
 import { BaseDialog } from "@/components/base-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelection } from "@/components/data-table";
@@ -18,22 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
-import type { OrderEntryViewProps, OrderRow } from "@/types/order-entry-view";
-import {
-  Combobox,
-  ComboboxChip,
-  ComboboxChips,
-  ComboboxChipsInput,
-  ComboboxClear,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxValue,
-  useComboboxAnchor,
-} from "@/components/ui/combobox";
+import type { OrderEntryViewProps, OrderProcessOption, OrderRow } from "@/types/order-entry-view";
+import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxClear, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor, } from "@/components/ui/combobox";
 import { EntryFields } from "@/components/orders/entry/entry-fields";
-import { PROCESSES, stageIdForLabel } from "@/components/orders/entry/stages";
+import { stageIdForLabel } from "@/components/orders/entry/stages";
 import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 
@@ -52,7 +31,7 @@ function formatWhen(iso: string) {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
+export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps) {
   function cardLabel(id: string) {
     const employee = cards.find((item) => item.id === id);
     return employee ? `${employee.id} ${employee.name}` : id;
@@ -74,10 +53,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
   const [pendingDelete, setPendingDelete] = useState<OrderRow[] | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
 
-  const processChips = [
-    { id: "", label: "Tất cả" },
-    ...PROCESSES.map((name) => ({ id: name, label: name })),
-  ];
+  const processChips = [{ id: "", label: "Tất cả" }, ...processes.map((item) => ({ id: item.id, label: item.name })),];
 
   function clearFilters() {
     setQuery("");
@@ -423,6 +399,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
 
       {entryOpen || editing ? (
         <EntryDialog
+          processes={processes}
           order={editing}
           onClose={() => {
             setEntryOpen(false);
@@ -430,7 +407,9 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
           }}
         />
       ) : null}
-      {secondsOpen ? <SecondsDialog onClose={() => setSecondsOpen(false)} /> : null}
+      {secondsOpen ? (
+        <SecondsDialog processes={processes} onClose={() => setSecondsOpen(false)} />
+      ) : null}
       {pendingDelete ? (
         <ConfirmDialog
           title="Xóa đơn hàng"
@@ -464,9 +443,11 @@ function FilterGroup({
 }
 
 function EntryDialog({
+  processes,
   order,
   onClose,
 }: {
+  processes: OrderProcessOption[];
   order: OrderRow | null;
   onClose: () => void;
 }) {
@@ -497,9 +478,9 @@ function EntryDialog({
             className={cn(fieldClass, "bg-background")}
           >
             <option value="">Chọn công đoạn</option>
-            {PROCESSES.map((item) => (
-              <option key={item} value={item}>
-                {item}
+            {processes.map((item) => (
+              <option key={item.id} value={item.name}>
+                {item.name}
               </option>
             ))}
           </select>
@@ -529,9 +510,15 @@ function EntryDialog({
   );
 }
 
-function SecondsDialog({ onClose }: { onClose: () => void }) {
+function SecondsDialog({
+  processes,
+  onClose,
+}: {
+  processes: OrderProcessOption[];
+  onClose: () => void;
+}) {
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(PROCESSES.map((item) => [item, "30"])),
+    Object.fromEntries(processes.map((item) => [item.id, item.seconds])),
   );
 
   return (
@@ -543,16 +530,16 @@ function SecondsDialog({ onClose }: { onClose: () => void }) {
           onClose();
         }}
       >
-        {PROCESSES.map((item) => (
-          <label key={item} className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3 text-sm">
-            <span className="truncate">{item}</span>
+        {processes.map((item) => (
+          <label key={item.id} className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3 text-sm">
+            <span className="truncate">{item.name}</span>
             <Input
-              value={values[item]}
+              value={values[item.id] ?? ""}
               inputMode="numeric"
               onChange={(event) =>
                 setValues((current) => ({
                   ...current,
-                  [item]: event.target.value.replace(/\D/g, ""),
+                  [item.id]: event.target.value.replace(/\D/g, ""),
                 }))
               }
               className={fieldClass}
