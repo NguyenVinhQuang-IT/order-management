@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
-import type { OrderEntryViewProps } from "@/types/order-entry-view";
+import type { OrderEntryViewProps, OrderRow } from "@/types/order-entry-view";
 import {
   Combobox,
   ComboboxChip,
@@ -37,205 +37,6 @@ import { PROCESSES, stageIdForLabel } from "@/components/orders/entry/stages";
 import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 
-type Kind = "CO" | "PD";
-
-type OrderRow = {
-  id: string;
-  code: string;
-  kind: Kind;
-  process: string;
-  employeeId: string;
-  seconds: string;
-  enteredAt: string;
-  note: string;
-};
-
-const SAMPLE: OrderRow[] = [
-
-  {
-    id: "1",
-    code: "CO-24081",
-    kind: "CO",
-    process: "Làm đơn",
-    employeeId: "169",
-    seconds: "45",
-    enteredAt: "2026-10-06T09:12:04",
-    note: "",
-  },
-  {
-    id: "2",
-    code: "CO-24092",
-    kind: "CO",
-    process: "Kiểm đơn",
-    employeeId: "315",
-    seconds: "30",
-    enteredAt: "2026-10-06T09:40:18",
-    note: "Thiếu file in",
-  },
-  {
-    id: "3",
-    code: "PD-11820",
-    kind: "PD",
-    process: "Làm đơn",
-    employeeId: "169",
-    seconds: "60",
-    enteredAt: "2026-10-05T16:02:41",
-    note: "",
-  },
-  {
-    id: "4",
-    code: "CO-23910",
-    kind: "CO",
-    process: "Xếp bản nhận đơn",
-    employeeId: "1141",
-    seconds: "90",
-    enteredAt: "2026-10-05T11:22:09",
-    note: "Ưu tiên sản xuất",
-  },
-  {
-    id: "5",
-    code: "PD-11844",
-    kind: "PD",
-    process: "Kiểm đơn",
-    employeeId: "315",
-    seconds: "30",
-    enteredAt: "2026-10-04T14:18:33",
-    note: "",
-  },
-  {
-    id: "6",
-    code: "CO-23877",
-    kind: "CO",
-    process: "Làm layout",
-    employeeId: "304836",
-    seconds: "120",
-    enteredAt: "2026-10-04T08:05:12",
-    note: "Đổi size",
-  },
-  {
-    id: "1",
-    code: "CO-24081",
-    kind: "CO",
-    process: "Làm đơn",
-    employeeId: "169",
-    seconds: "45",
-    enteredAt: "2026-10-06T09:12:04",
-    note: "",
-  },
-  {
-    id: "2",
-    code: "CO-24092",
-    kind: "CO",
-    process: "Kiểm đơn",
-    employeeId: "315",
-    seconds: "30",
-    enteredAt: "2026-10-06T09:40:18",
-    note: "Thiếu file in",
-  },
-  {
-    id: "3",
-    code: "PD-11820",
-    kind: "PD",
-    process: "Làm đơn",
-    employeeId: "169",
-    seconds: "60",
-    enteredAt: "2026-10-05T16:02:41",
-    note: "",
-  },
-  {
-    id: "4",
-    code: "CO-23910",
-    kind: "CO",
-    process: "Xếp bản nhận đơn",
-    employeeId: "1141",
-    seconds: "90",
-    enteredAt: "2026-10-05T11:22:09",
-    note: "Ưu tiên sản xuất",
-  },
-  {
-    id: "5",
-    code: "PD-11844",
-    kind: "PD",
-    process: "Kiểm đơn",
-    employeeId: "315",
-    seconds: "30",
-    enteredAt: "2026-10-04T14:18:33",
-    note: "",
-  },
-  {
-    id: "6",
-    code: "CO-23877",
-    kind: "CO",
-    process: "Làm layout",
-    employeeId: "304836",
-    seconds: "120",
-    enteredAt: "2026-10-04T08:05:12",
-    note: "Đổi size",
-  },
-
-  {
-    id: "1",
-    code: "CO-24081",
-    kind: "CO",
-    process: "Làm đơn",
-    employeeId: "169",
-    seconds: "45",
-    enteredAt: "2026-10-06T09:12:04",
-    note: "",
-  },
-  {
-    id: "2",
-    code: "CO-24092",
-    kind: "CO",
-    process: "Kiểm đơn",
-    employeeId: "315",
-    seconds: "30",
-    enteredAt: "2026-10-06T09:40:18",
-    note: "Thiếu file in",
-  },
-  {
-    id: "3",
-    code: "PD-11820",
-    kind: "PD",
-    process: "Làm đơn",
-    employeeId: "169",
-    seconds: "60",
-    enteredAt: "2026-10-05T16:02:41",
-    note: "",
-  },
-  {
-    id: "4",
-    code: "CO-23910",
-    kind: "CO",
-    process: "Xếp bản nhận đơn",
-    employeeId: "1141",
-    seconds: "90",
-    enteredAt: "2026-10-05T11:22:09",
-    note: "Ưu tiên sản xuất",
-  },
-  {
-    id: "5",
-    code: "PD-11844",
-    kind: "PD",
-    process: "Kiểm đơn",
-    employeeId: "315",
-    seconds: "30",
-    enteredAt: "2026-10-04T14:18:33",
-    note: "",
-  },
-  {
-    id: "6",
-    code: "CO-23877",
-    kind: "CO",
-    process: "Làm layout",
-    employeeId: "304836",
-    seconds: "120",
-    enteredAt: "2026-10-04T08:05:12",
-    note: "Đổi size",
-  },
-
-];
-
 const PAGE_SIZES = [50, 100, 200, 300] as const;
 
 const EXPORT_TARGETS: AiTarget[] = [
@@ -252,7 +53,7 @@ function formatWhen(iso: string) {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function OrderEntryView({ cards }: OrderEntryViewProps) {
+export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
   function cardLabel(id: string) {
     const employee = cards.find((item) => item.id === id);
     return employee ? `${employee.id} ${employee.name}` : id;
@@ -279,7 +80,7 @@ export function OrderEntryView({ cards }: OrderEntryViewProps) {
       .split(/\r?\n/)
       .map((line) => line.trim().toLowerCase())
       .filter(Boolean);
-    return SAMPLE.filter((row) => {
+    return orders.filter((row) => {
       if (process && row.process !== process) return false;
       const day = row.enteredAt.slice(0, 10);
       if (from && day < from) return false;
@@ -288,7 +89,7 @@ export function OrderEntryView({ cards }: OrderEntryViewProps) {
       const haystack = `${row.code} ${row.employeeId} ${row.note} ${row.process}`.toLowerCase();
       return terms.some((term) => haystack.includes(term));
     });
-  }, [query, process, from, to]);
+  }, [orders, query, process, from, to]);
 
   const rows = useMemo(() => matched.slice(0, pageSize), [matched, pageSize]);
 
@@ -443,7 +244,7 @@ export function OrderEntryView({ cards }: OrderEntryViewProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-    <div className="mx-auto flex mb-4 h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col px-4 pt-4 pb-7 md:px-5">
+      <div className="mx-auto flex mb-4 h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col px-4 pt-4 pb-7 md:px-5">
         <header className="flex shrink-0 flex-col gap-4 border-b border-[#ececec] pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-8 items-center justify-center rounded-full border border-[#e6e6e6] bg-white text-[#171717]">
@@ -647,7 +448,7 @@ export function OrderEntryView({ cards }: OrderEntryViewProps) {
             data={rows}
             columns={columns}
             getRowId={(row) => row.id}
-            empty="Không có đơn khớp bộ lọc."
+            empty="Dữ liệu rỗng."
             onSelectionChange={setSelectionSummary}
           />
         </div>
