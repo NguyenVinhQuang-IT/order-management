@@ -44,8 +44,7 @@ const EXPORT_TARGETS: AiTarget[] = [
   { id: "excel", label: "Excel", icon: <FileSpreadsheetIcon />, action: () => { } },
 ];
 
-const fieldClass =
-  "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
+const fieldClass = "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
 
 function formatWhen(iso: string) {
   const date = new Date(iso);
@@ -75,52 +74,10 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
   const [pendingDelete, setPendingDelete] = useState<OrderRow[] | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
 
-  const matched = useMemo(() => {
-    const terms = query
-      .split(/\r?\n/)
-      .map((line) => line.trim().toLowerCase())
-      .filter(Boolean);
-    return orders.filter((row) => {
-      if (process && row.process !== process) return false;
-      const day = row.enteredAt.slice(0, 10);
-      if (from && day < from) return false;
-      if (to && day > to) return false;
-      if (terms.length === 0) return true;
-      const haystack = `${row.code} ${row.employeeId} ${row.note} ${row.process}`.toLowerCase();
-      return terms.some((term) => haystack.includes(term));
-    });
-  }, [orders, query, process, from, to]);
-
-  const rows = useMemo(() => matched.slice(0, pageSize), [matched, pageSize]);
-
-  const allCodes = useMemo(
-    () => matched.map((row) => row.code).filter(Boolean),
-    [matched],
-  );
-
-  const allCards = useMemo(() => {
-    const seen = new Set<string>();
-    const ids: string[] = [];
-    for (const row of matched) {
-      if (!row.employeeId || seen.has(row.employeeId)) continue;
-      seen.add(row.employeeId);
-      ids.push(row.employeeId);
-    }
-    return ids;
-  }, [matched]);
-
   const processChips = [
     { id: "", label: "Tất cả" },
     ...PROCESSES.map((name) => ({ id: name, label: name })),
   ];
-
-  const filtersActive =
-    query !== "" ||
-    process !== "" ||
-    from !== "" ||
-    to !== "" ||
-    cardIds.length > 0 ||
-    pageSize !== 50;
 
   function clearFilters() {
     setQuery("");
@@ -129,7 +86,6 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
     setTo("");
     setCardIds([]);
     setPageSize(50);
-    tableRef.current?.clear();
   }
 
   function openEdit(row: OrderRow) {
@@ -243,8 +199,8 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col">
-      <div className="mx-auto flex mb-4 h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col px-4 pt-4 pb-7 md:px-5">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="mx-auto flex mb-4 h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-hidden px-4 pt-4 pb-7 md:px-5">
         <header className="flex shrink-0 flex-col gap-4 border-b border-[#ececec] pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-8 items-center justify-center rounded-full border border-[#e6e6e6] bg-white text-[#171717]">
@@ -279,7 +235,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
                 </button>
                 <button
                   type="button"
-                  className="h-9 rounded-lg px-3 text-[13px] font-medium text-[#c45c26] hover:bg-[#fff4ee]"
+                  className="h-9 rounded-lg px-3 text-[13px] font-medium text-red-500 hover:bg-[#fff4ee]"
                   onClick={requestDeleteSelection}
                 >
                   Xóa đã chọn
@@ -313,7 +269,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
         </div>
 
         <div className="mt-4 grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] items-stretch gap-6 lg:grid-cols-[minmax(520px,680px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-          <aside className="grid h-full min-h-0 grid-cols-1 gap-4 overflow-auto border-[#ececec] sm:grid-cols-[minmax(0,1fr)_minmax(240px,1fr)] lg:border-r lg:pr-5">
+          <aside className="grid h-full min-h-0 grid-cols-1 gap-4 overflow-hidden border-[#ececec] sm:grid-cols-[minmax(0,1fr)_minmax(240px,1fr)] lg:border-r lg:pr-5">
             <label className="flex h-full min-h-64 flex-col gap-2">
               <span className="text-[13px] font-medium text-[#171717]">Tìm kiếm</span>
               <textarea
@@ -405,7 +361,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
                 />
               </FilterGroup>
 
-              {rows.length > 0 ? (
+              {orders.length > 0 ? (
                 <section className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border border-[#e6e6e6] bg-white p-3">
                   <p className="text-[13px] font-medium text-[#171717]">Hành động</p>
                   <button
@@ -428,24 +384,30 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
                 </section>
               ) : null}
 
-              <Button
-                type="button"
-                variant="outline"
-                className={cn(
-                  "h-9 w-full rounded-lg border-[#e6e6e6] bg-white text-[13px] font-medium text-[#171717] shadow-none hover:bg-[#f3f3f3]",
-                  rows.length === 0 && "mt-auto",
-                )}
-                disabled={!filtersActive}
-                onClick={clearFilters}
-              >
-                Xóa bộ lọc
-              </Button>
+              <div className={cn("flex shrink-0 gap-2 overflow-hidden", orders.length === 0 && "mt-auto")}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 flex-1 rounded-lg border-[#e6e6e6] bg-white text-[13px] font-medium text-[#171717] shadow-none hover:bg-[#f3f3f3]"
+                >
+                  Tìm kiếm
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 flex-1 rounded-lg border-red-500 bg-white text-[13px] font-medium text-red-500 shadow-none hover:bg-red-50 hover:text-red-500 disabled:opacity-100"
+                  disabled={!(query !== "" || process !== "" || from !== "" || to !== "" || cardIds.length > 0 || pageSize !== 50)}
+                  onClick={clearFilters}
+                >
+                  Xóa bộ lọc
+                </Button>
+              </div>
             </div>
           </aside>
 
           <DataTable
             ref={tableRef}
-            data={rows}
+            data={orders}
             columns={columns}
             getRowId={(row) => row.id}
             empty="Dữ liệu rỗng."
@@ -456,7 +418,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
 
       <div className="fixed inset-x-0 bottom-0 z-20 flex h-7 items-center justify-end gap-4 border-t border-[#e2e2e2] bg-white px-4 text-[12px] text-[#3d3d3d]">
         {selectionSummary ? <span>{selectionSummary.rowCount} hàng</span> : null}
-        <span>{rows.length} đơn</span>
+        <span>{orders.length} đơn</span>
       </div>
 
       {entryOpen || editing ? (
@@ -481,13 +443,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
           onConfirm={() => setPendingDelete(null)}
         />
       ) : null}
-      {copyOpen ? (
-        <CopyDataDialog
-          codes={allCodes}
-          cards={allCards}
-          onClose={() => setCopyOpen(false)}
-        />
-      ) : null}
+      {copyOpen ? <CopyDataDialog onClose={() => setCopyOpen(false)} /> : null}
     </div>
   );
 }
@@ -614,16 +570,10 @@ function SecondsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function CopyDataDialog({
-  codes,
-  cards,
-  onClose,
-}: {
-  codes: string[];
-  cards: string[];
-  onClose: () => void;
-}) {
+function CopyDataDialog({ onClose }: { onClose: () => void }) {
   const [kind, setKind] = useState<"codes" | "cards">("codes");
+  const codes: string[] = [];
+  const cards: string[] = [];
   const lines = kind === "codes" ? codes : cards;
   const targets = useMemo<AiTarget[]>(
     () => [
