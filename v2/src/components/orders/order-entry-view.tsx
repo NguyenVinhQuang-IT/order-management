@@ -253,7 +253,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
             <div>
               <h1 className="text-[15px] font-semibold tracking-tight">Quản lý đơn</h1>
               <p className="text-[13px] leading-5 text-[#737373]">
-                Tìm kiếm, lọc và quản lý mã đơn CO
+                Tìm kiếm, lọc và quản lý mã đơn
               </p>
             </div>
           </div>
@@ -319,7 +319,7 @@ export function OrderEntryView({ cards, orders }: OrderEntryViewProps) {
               <textarea
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={"Mỗi dòng một giá trị\nMã CO, PD, NV, ghi chú"}
+                placeholder={"Mỗi dòng một giá trị\nMã, số thẻ, ghi chú"}
                 spellCheck={false}
                 className="h-full min-h-0 flex-1 resize-none rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               />
