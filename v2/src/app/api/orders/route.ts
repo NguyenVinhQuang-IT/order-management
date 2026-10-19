@@ -1,10 +1,25 @@
 import { apiError, apiResult } from "@/lib/api-result";
+import { EmployeeError, getEmployee } from "@/lib/employees";
 import { listOrders } from "@/lib/orders";
+import { SESSION_COOKIE } from "@/lib/session-cookie";
+import { verifySession } from "@/lib/session-token";
+import { cookies } from "next/headers";
 
 export const runtime = "nodejs";
 
+async function requireSignedIn() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const session = token ? await verifySession(token) : null;
+  if (!session) throw new EmployeeError("Bạn chưa đăng nhập.", 401);
+
+  const employee = await getEmployee(session.id);
+  if (!employee) throw new EmployeeError("Bạn chưa đăng nhập.", 401);
+  return employee;
+}
+
 export async function GET(request: Request) {
   try {
+    await requireSignedIn();
     const url = new URL(request.url);
     const processRaw = Number(url.searchParams.get("process"));
     const pageRaw = Number(url.searchParams.get("page"));
