@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ClipboardListIcon, CopyIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, IdCardIcon, MoreHorizontalIcon, PlusIcon, } from "lucide-react";
 import { BaseDialog } from "@/components/base-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -17,6 +18,7 @@ import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
 import { loadOrders } from "@/lib/order-api";
+import { saveProcessSeconds } from "@/lib/process-api";
 
 const PAGE_SIZES = [50, 100, 200, 300] as const;
 
@@ -480,7 +482,11 @@ export function OrderEntryView({
         />
       ) : null}
       {canManage && secondsOpen ? (
-        <SecondsDialog processes={processes} onClose={() => setSecondsOpen(false)} />
+        <SecondsDialog
+          processes={processes}
+          onClose={() => setSecondsOpen(false)}
+          onSaved={() => loadPage(page)}
+        />
       ) : null}
       {pendingDelete ? (
         <ConfirmDialog
@@ -586,13 +592,35 @@ function EntryDialog({
 function SecondsDialog({
   processes,
   onClose,
+  onSaved,
 }: {
   processes: OrderProcessOption[];
   onClose: () => void;
+  onSaved: () => Promise<void>;
 }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(processes.map((item) => [item.id, item.seconds])),
   );
+
+  async function saveSeconds() {
+    setPending(true);
+    setError("");
+    try {
+      await saveProcessSeconds(
+        processes.map((item) => ({ id: Number(item.id), seconds: values[item.id] ?? "" })),
+      );
+      await onSaved();
+      router.refresh();
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra");
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <BaseDialog onClose={onClose} title="Tùy chỉnh giây">
@@ -600,7 +628,7 @@ function SecondsDialog({
         className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1"
         onSubmit={(event) => {
           event.preventDefault();
-          onClose();
+          void saveSeconds();
         }}
       >
         {processes.map((item) => (
@@ -619,11 +647,14 @@ function SecondsDialog({
             />
           </label>
         ))}
+        {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
         <div className="sticky bottom-0 flex justify-end gap-2 bg-popover pt-3">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Hủy
           </Button>
-          <Button type="submit">Lưu</Button>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Đang lưu" : "Lưu"}
+          </Button>
         </div>
       </form>
     </BaseDialog>
