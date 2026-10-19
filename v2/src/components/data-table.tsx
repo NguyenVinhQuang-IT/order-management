@@ -48,6 +48,7 @@ export function DataTable<T extends Record<string, any>>({
   columns: columnDefs,
   getRowId,
   empty = "Không có dữ liệu.",
+  loading = false,
   onSelectionChange,
   className,
 }: {
@@ -56,6 +57,7 @@ export function DataTable<T extends Record<string, any>>({
   columns: DataColumn<T>[];
   getRowId: (row: T) => string;
   empty?: string;
+  loading?: boolean;
   onSelectionChange?: (selection: DataTableSelection | null) => void;
   className?: string;
 }) {
@@ -337,7 +339,22 @@ export function DataTable<T extends Record<string, any>>({
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.length === 0 ? (
+            {loading ? (
+              Array.from({ length: Math.max(data.length, 8) }, (_, rowIndex) => (
+                <tr key={`skeleton-${rowIndex}`} className="border-b border-[#f0f0f0] last:border-0">
+                  {columnDefs.map((column) => (
+                    <td key={column.id} className="px-3 py-4">
+                      <div
+                        className={cn(
+                          "h-4 animate-pulse rounded bg-[#ececec]",
+                          column.id === "actions" ? "w-8" : "w-3/5",
+                        )}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : table.getRowModel().rows.length === 0 ? (
               <tr>
                 <td colSpan={columnDefs.length} className="px-3 py-10 text-muted-foreground">
                   {empty}

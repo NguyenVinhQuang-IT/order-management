@@ -428,6 +428,7 @@ export function OrderEntryView({ cards, processes, orders, pageCount: initialPag
               columns={columns}
               getRowId={(row) => row.id}
               empty="Dữ liệu rỗng."
+              loading={loading}
               onSelectionChange={setSelectionSummary}
               className="min-w-0 flex-1"
             />
