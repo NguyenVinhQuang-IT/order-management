@@ -24,4 +24,6 @@ export type OrderEntryViewProps = {
   processes: OrderProcessOption[];
   orders: OrderRow[];
   pageCount: number;
+  canManage: boolean;
+  accountId: string | null;
 };

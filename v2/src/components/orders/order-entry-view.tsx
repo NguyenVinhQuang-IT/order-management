@@ -33,10 +33,21 @@ function formatWhen(iso: string) {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function OrderEntryView({ cards, processes, orders, pageCount: initialPageCount }: OrderEntryViewProps) {
+export function OrderEntryView({
+  cards,
+  processes,
+  orders,
+  pageCount: initialPageCount,
+  canManage,
+  accountId,
+}: OrderEntryViewProps) {
   function cardLabel(id: string) {
     const employee = cards.find((item) => item.id === id);
     return employee ? `${employee.id} ${employee.name}` : id;
+  }
+
+  function canChangeOrder(row: OrderRow) {
+    return canManage || (accountId != null && row.employeeId === accountId);
   }
 
   const [query, setQuery] = useState("");
@@ -162,51 +173,56 @@ export function OrderEntryView({ cards, processes, orders, pageCount: initialPag
       {
         id: "actions",
         header: "Thao tác",
-        cell: (row) => (
-          <div className="relative">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`Thao tác ${row.code}`}
-              aria-expanded={menuId === row.id}
-              onClick={(event) => {
-                event.stopPropagation();
-                setMenuId((current) => (current === row.id ? null : row.id));
-              }}
-            >
-              <MoreHorizontalIcon />
-            </Button>
-            {menuId === row.id ? (
-              <div className="absolute right-0 z-20 mt-1 w-36 rounded-lg border border-border bg-popover p-1 text-sm shadow-lg">
-                <button
-                  type="button"
-                  className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-muted"
-                  onClick={() => openEdit(row)}
-                >
-                  Sửa
-                </button>
-                <button
-                  type="button"
-                  className="block w-full rounded-md px-2 py-1.5 text-left text-destructive hover:bg-muted"
-                  onClick={() => {
-                    setMenuId(null);
-                    setPendingDelete([row]);
-                  }}
-                >
-                  Xóa
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ),
+        cell: (row) => {
+          const allowed = canChangeOrder(row);
+          return (
+            <div className="relative">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Thao tác ${row.code}`}
+                aria-expanded={menuId === row.id}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMenuId((current) => (current === row.id ? null : row.id));
+                }}
+              >
+                <MoreHorizontalIcon />
+              </Button>
+              {menuId === row.id ? (
+                <div className="absolute right-0 z-20 mt-1 w-36 rounded-lg border border-border bg-popover p-1 text-sm shadow-lg">
+                  <button
+                    type="button"
+                    disabled={!allowed}
+                    className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-muted disabled:pointer-events-none disabled:text-[#b5b5b5] disabled:hover:bg-transparent"
+                    onClick={() => openEdit(row)}
+                  >
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!allowed}
+                    className="block w-full rounded-md px-2 py-1.5 text-left text-destructive hover:bg-muted disabled:pointer-events-none disabled:text-[#b5b5b5] disabled:hover:bg-transparent"
+                    onClick={() => {
+                      setMenuId(null);
+                      setPendingDelete([row]);
+                    }}
+                  >
+                    Xóa
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          );
+        },
       },
     ],
-    [menuId],
+    [menuId, canManage, accountId],
   );
 
   function requestDeleteSelection() {
-    const picked = tableRef.current?.selectedRows() ?? [];
+    const picked = (tableRef.current?.selectedRows() ?? []).filter(canChangeOrder);
     if (!picked.length) return;
     setPendingDelete(picked);
   }
@@ -255,14 +271,16 @@ export function OrderEntryView({ cards, processes, orders, pageCount: initialPag
                 </button>
               </div>
             ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] font-medium text-[#171717] shadow-none hover:bg-[#f3f3f3]"
-              onClick={() => setSecondsOpen(true)}
-            >
-              Tùy chỉnh
-            </Button>
+            {canManage ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] font-medium text-[#171717] shadow-none hover:bg-[#f3f3f3]"
+                onClick={() => setSecondsOpen(true)}
+              >
+                Tùy chỉnh
+              </Button>
+            ) : null}
             <Button
               type="button"
               className="h-9 rounded-lg bg-[#171717] px-3 text-[13px] font-medium text-white shadow-none hover:bg-black"
@@ -451,7 +469,7 @@ export function OrderEntryView({ cards, processes, orders, pageCount: initialPag
         <span>{orderRows.length} đơn</span>
       </div>
 
-      {entryOpen || editing ? (
+      {entryOpen || (editing != null && canChangeOrder(editing)) ? (
         <EntryDialog
           processes={processes}
           order={editing}
@@ -461,7 +479,7 @@ export function OrderEntryView({ cards, processes, orders, pageCount: initialPag
           }}
         />
       ) : null}
-      {secondsOpen ? (
+      {canManage && secondsOpen ? (
         <SecondsDialog processes={processes} onClose={() => setSecondsOpen(false)} />
       ) : null}
       {pendingDelete ? (
