@@ -23,4 +23,5 @@ export type OrderEntryViewProps = {
   cards: OrderCardOption[];
   processes: OrderProcessOption[];
   orders: OrderRow[];
+  pageCount: number;
 };

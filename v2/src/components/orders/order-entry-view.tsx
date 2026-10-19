@@ -16,9 +16,9 @@ import { stageIdForLabel } from "@/components/orders/entry/stages";
 import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
+import { loadOrders } from "@/lib/order-api";
 
 const PAGE_SIZES = [50, 100, 200, 300] as const;
-const MOCK_PAGE_COUNT = 48;
 
 const EXPORT_TARGETS: AiTarget[] = [
   { id: "csv", label: "CSV", icon: <FileTextIcon />, action: () => { } },
@@ -33,7 +33,7 @@ function formatWhen(iso: string) {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps) {
+export function OrderEntryView({ cards, processes, orders, pageCount: initialPageCount }: OrderEntryViewProps) {
   function cardLabel(id: string) {
     const employee = cards.find((item) => item.id === id);
     return employee ? `${employee.id} ${employee.name}` : id;
@@ -54,6 +54,12 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
   const [secondsOpen, setSecondsOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<OrderRow[] | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [orderRows, setOrderRows] = useState(orders);
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(initialPageCount);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const requestSeq = useRef(0);
 
   const processChips = [{ id: "", label: "Tất cả" }, ...processes.map((item) => ({ id: item.id, label: item.name })),];
 
@@ -64,6 +70,35 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
     setTo("");
     setCardIds([]);
     setPageSize(50);
+  }
+
+  async function loadPage(nextPage: number) {
+    const seq = requestSeq.current + 1;
+    requestSeq.current = seq;
+    const processId = Number(process);
+    setLoading(true);
+    setLoadError("");
+    try {
+      const result = await loadOrders({
+        query,
+        processId: Number.isInteger(processId) && processId > 0 ? processId : null,
+        from,
+        to,
+        employeeIds: cardIds.map(Number).filter((value) => Number.isInteger(value) && value > 0),
+        page: nextPage,
+        limit: pageSize,
+      });
+      if (seq !== requestSeq.current) return;
+      setOrderRows(result.items);
+      setPage(result.page);
+      setPageCount(result.pageCount);
+      tableRef.current?.clear();
+    } catch (reason) {
+      if (seq !== requestSeq.current) return;
+      setLoadError(reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra");
+    } finally {
+      if (seq === requestSeq.current) setLoading(false);
+    }
   }
 
   function openEdit(row: OrderRow) {
@@ -339,7 +374,7 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
                 />
               </FilterGroup>
 
-              {orders.length > 0 ? (
+              {orderRows.length > 0 ? (
                 <section className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border border-[#e6e6e6] bg-white p-3">
                   <p className="text-[13px] font-medium text-[#171717]">Hành động</p>
                   <button
@@ -362,13 +397,16 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
                 </section>
               ) : null}
 
-              <div className={cn("flex shrink-0 gap-2 overflow-hidden", orders.length === 0 && "mt-auto")}>
+              {loadError ? <p className="text-[13px] text-destructive">{loadError}</p> : null}
+              <div className={cn("flex shrink-0 gap-2 overflow-hidden", orderRows.length === 0 && "mt-auto")}>
                 <Button
                   type="button"
                   variant="outline"
                   className="h-9 flex-1 rounded-lg border-[#e6e6e6] bg-white text-[13px] font-medium text-[#171717] shadow-none hover:bg-[#f3f3f3]"
+                  disabled={loading}
+                  onClick={() => void loadPage(1)}
                 >
-                  Tìm kiếm
+                  {loading ? "Đang tìm kiếm" : "Tìm kiếm"}
                 </Button>
                 <Button
                   type="button"
@@ -386,7 +424,7 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
           <div className="flex h-full min-h-0 min-w-0">
             <DataTable
               ref={tableRef}
-              data={orders}
+              data={orderRows}
               columns={columns}
               getRowId={(row) => row.id}
               empty="Dữ liệu rỗng."
@@ -394,12 +432,14 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
               className="min-w-0 flex-1"
             />
             <Pagination
-              count={MOCK_PAGE_COUNT}
+              count={pageCount}
+              page={page}
               siblings={8}
               boundaries={1}
               orientation="vertical"
               label="Phân trang"
               className="ml-2"
+              onPageChange={(next) => void loadPage(next)}
             />
           </div>
         </div>
@@ -407,7 +447,7 @@ export function OrderEntryView({ cards, processes, orders }: OrderEntryViewProps
 
       <div className="fixed inset-x-0 bottom-0 z-20 flex h-7 items-center justify-end gap-4 border-t border-[#e2e2e2] bg-white px-4 text-[12px] text-[#3d3d3d]">
         {selectionSummary ? <span>{selectionSummary.rowCount} hàng</span> : null}
-        <span>{orders.length} đơn</span>
+        <span>{orderRows.length} đơn</span>
       </div>
 
       {entryOpen || editing ? (

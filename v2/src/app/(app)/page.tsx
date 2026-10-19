@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function OrderEntryPage() {
-  const [employees, processes, orders] = await Promise.all([
+  const [employees, processes, listed] = await Promise.all([
     listEmployees(),
     listProcesses(),
     listRecentOrders(),
@@ -21,7 +21,8 @@ export default async function OrderEntryPage() {
         name: employee.name,
       }))}
       processes={processes}
-      orders={orders}
+      orders={listed.items}
+      pageCount={listed.pageCount}
     />
   );
 }
