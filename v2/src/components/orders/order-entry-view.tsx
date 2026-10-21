@@ -660,14 +660,17 @@ function SecondsDialog({
     setPending(true);
     setError("");
     try {
-      await saveProcessSeconds(
+      const message = await saveProcessSeconds(
         processes.map((item) => ({ id: Number(item.id), seconds: values[item.id] ?? "" })),
       );
+      sileo.success({ title: message, description: `Cập nhật số giây thành công` });
       await onSaved();
       router.refresh();
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra");
+      const message = reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra";
+      setError(message);
+      sileo.error({ title: "Không lưu được", description: message });
     } finally {
       setPending(false);
     }
