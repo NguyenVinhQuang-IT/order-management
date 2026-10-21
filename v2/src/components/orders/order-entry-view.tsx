@@ -19,6 +19,7 @@ import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
 import { deleteOrders, loadOrders, updateOrder } from "@/lib/order-api";
 import { saveProcessSeconds } from "@/lib/process-api";
+import { sileo, Toaster } from "sileo";
 
 const PAGE_SIZES = [50, 100, 200, 300] as const;
 
@@ -224,13 +225,21 @@ export function OrderEntryView({
   );
 
   function requestDeleteSelection() {
-    const picked = (tableRef.current?.selectedRows() ?? []).filter(canChangeOrder);
+    const picked = tableRef.current?.selectedRows() ?? [];
     if (!picked.length) return;
+    if (!canManage && picked.some((row) => !canChangeOrder(row))) {
+      sileo.error({
+        title: "Không xóa được",
+        description: "Trong các đơn đã chọn có đơn không thuộc số thẻ của bạn.",
+      });
+      return;
+    }
     setPendingDelete(picked);
   }
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <Toaster position="top-center" theme="light" options={{ duration: 3000 }} />
       <div className="mx-auto flex mb-4 h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-hidden px-4 pt-4 pb-7 md:px-5">
         <header className="flex shrink-0 flex-col gap-4 border-b border-[#ececec] pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -500,9 +509,18 @@ export function OrderEntryView({
           onClose={() => setPendingDelete(null)}
           onConfirm={async () => {
             const rows = pendingDelete ?? [];
-            await deleteOrders(rows.map((row) => ({ code: row.code, enteredAt: row.enteredAt })));
-            setPendingDelete(null);
-            await loadPage(page);
+            try {
+              const message = await deleteOrders(rows.map((row) => ({ code: row.code, enteredAt: row.enteredAt })));
+              sileo.success({ title: message, description: rows.map((row) => row.code).join(", ") });
+              setPendingDelete(null);
+              await loadPage(page);
+            } catch (reason) {
+              sileo.error({
+                title: "Không xóa được",
+                description: reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra",
+              });
+              throw reason;
+            }
           }}
         />
       ) : null}
@@ -555,15 +573,18 @@ function EntryDialog({
     setPending(true);
     setError("");
     try {
-      await updateOrder({
+      const message = await updateOrder({
         code: order.code,
         enteredAt: order.enteredAt,
         note: note.trim(),
       });
+      sileo.success({ title: message, description: order.code });
       await onSaved();
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra");
+      const message = reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra";
+      setError(message);
+      sileo.error({ title: "Không lưu được", description: message });
       setPending(false);
     }
   }
