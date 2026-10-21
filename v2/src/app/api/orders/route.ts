@@ -1,6 +1,6 @@
 import { apiError, apiResult } from "@/lib/api-result";
 import { EmployeeError, getEmployee } from "@/lib/employees";
-import { listOrders } from "@/lib/orders";
+import { deleteOrders, listOrders, parseOrderDelete, parseOrderUpdate, updateOrder } from "@/lib/orders";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
 import { verifySession } from "@/lib/session-token";
 import { cookies } from "next/headers";
@@ -39,6 +39,30 @@ export async function GET(request: Request) {
     });
     return apiResult(200, "", result);
   } catch (error) {
+    return apiError(error);
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    const employee = await requireSignedIn();
+    const input = parseOrderUpdate(await request.json());
+    await updateOrder(employee, input);
+    return apiResult(200, "Đã sửa đơn.");
+  } catch (error) {
+    if (error instanceof SyntaxError) return apiResult(400, "Thiếu dữ liệu đơn hàng.");
+    return apiError(error);
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const employee = await requireSignedIn();
+    const items = parseOrderDelete(await request.json());
+    await deleteOrders(employee, items);
+    return apiResult(200, "Đã xóa đơn.");
+  } catch (error) {
+    if (error instanceof SyntaxError) return apiResult(400, "Thiếu dữ liệu đơn hàng.");
     return apiError(error);
   }
 }

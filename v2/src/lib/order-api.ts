@@ -1,6 +1,6 @@
 import type { ApiEnvelope } from "@/types/api";
 import type { OrderRow } from "@/types/order-entry-view";
-import type { OrderListQuery, OrderListResult } from "@/types/orders";
+import type { OrderKey, OrderListQuery, OrderListResult, OrderUpdateInput } from "@/types/orders";
 
 async function readOrders(response: Response): Promise<OrderListResult> {
   const body = (await response.json()) as ApiEnvelope & {
@@ -28,4 +28,30 @@ export async function loadOrders(input: OrderListQuery): Promise<OrderListResult
   params.set("page", String(input.page));
   params.set("limit", String(input.limit));
   return readOrders(await fetch(`/api/orders?${params}`));
+}
+
+async function readMessage(response: Response) {
+  const body = (await response.json()) as ApiEnvelope;
+  if (body.status !== "success") throw new Error(body.message || "Có lỗi xảy ra");
+  return body.message;
+}
+
+export async function updateOrder(input: OrderUpdateInput) {
+  return readMessage(
+    await fetch("/api/orders", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function deleteOrders(items: OrderKey[]) {
+  return readMessage(
+    await fetch("/api/orders", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ items }),
+    }),
+  );
 }

@@ -17,7 +17,7 @@ import { stageIdForLabel } from "@/components/orders/entry/stages";
 import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
-import { loadOrders } from "@/lib/order-api";
+import { deleteOrders, loadOrders, updateOrder } from "@/lib/order-api";
 import { saveProcessSeconds } from "@/lib/process-api";
 
 const PAGE_SIZES = [50, 100, 200, 300] as const;
@@ -479,6 +479,7 @@ export function OrderEntryView({
             setEntryOpen(false);
             setEditing(null);
           }}
+          onSaved={() => loadPage(page)}
         />
       ) : null}
       {canManage && secondsOpen ? (
@@ -497,7 +498,12 @@ export function OrderEntryView({
               : `Xóa ${pendingDelete.length} đơn đã chọn? Thao tác này không hoàn tác được.`
           }
           onClose={() => setPendingDelete(null)}
-          onConfirm={() => setPendingDelete(null)}
+          onConfirm={async () => {
+            const rows = pendingDelete ?? [];
+            await deleteOrders(rows.map((row) => ({ code: row.code, enteredAt: row.enteredAt })));
+            setPendingDelete(null);
+            await loadPage(page);
+          }}
         />
       ) : null}
       {copyOpen ? <CopyDataDialog onClose={() => setCopyOpen(false)} /> : null}
@@ -525,36 +531,57 @@ function EntryDialog({
   processes,
   order,
   onClose,
+  onSaved,
 }: {
   processes: OrderProcessOption[];
   order: OrderRow | null;
   onClose: () => void;
+  onSaved: () => Promise<void>;
 }) {
   const [process, setProcess] = useState(order?.process ?? "");
   const [codes, setCodes] = useState(order?.code ?? "");
   const [note, setNote] = useState(order?.note ?? "");
   const [seconds, setSeconds] = useState(order?.seconds ?? "");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
   const stageId = stageIdForLabel(process);
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!order) {
+      onClose();
+      return;
+    }
+    setPending(true);
+    setError("");
+    try {
+      await updateOrder({
+        code: order.code,
+        enteredAt: order.enteredAt,
+        note: note.trim(),
+      });
+      await onSaved();
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra");
+      setPending(false);
+    }
+  }
 
   return (
     <BaseDialog onClose={onClose} title={order ? "Sửa đơn" : "Nhập đơn"}>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onClose();
-        }}
-      >
+      <form className="flex flex-col gap-4" onSubmit={(event) => void save(event)}>
         <label className="flex flex-col gap-2 text-sm">
           Công đoạn
           <select
             value={process}
+            disabled={order != null}
             onChange={(event) => {
               const next = event.target.value;
               setProcess(next);
-              if (next !== process) setCodes("");
+              if (!order && next !== process) setCodes("");
             }}
-            className={cn(fieldClass, "bg-background")}
+            className={cn(fieldClass, order ? "bg-[#f3f3f3] text-[#5c5c5c]" : "bg-background")}
           >
             <option value="">Chọn công đoạn</option>
             {processes.map((item) => (
@@ -578,11 +605,14 @@ function EntryDialog({
         ) : (
           <p className="text-[13px] text-[#737373]">Chọn công đoạn để nhập số liệu.</p>
         )}
+        {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
         <div className="mt-2 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Hủy
           </Button>
-          <Button type="submit">Lưu</Button>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Đang lưu" : "Lưu"}
+          </Button>
         </div>
       </form>
     </BaseDialog>

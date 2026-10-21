@@ -1,3 +1,4 @@
+import type { EmployeeRole } from "@/types/employee";
 import type { OrderRow } from "@/types/order-entry-view";
 
 export type OrderListQuery = {
@@ -14,4 +15,18 @@ export type OrderListResult = {
   items: OrderRow[];
   page: number;
   pageCount: number;
+};
+
+export type OrderKey = {
+  code: string;
+  enteredAt: string;
+};
+
+export type OrderUpdateInput = OrderKey & {
+  note: string;
+};
+
+export type OrderActor = {
+  id: number;
+  role: EmployeeRole;
 };
