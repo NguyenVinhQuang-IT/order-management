@@ -5,7 +5,7 @@ export function LamDonMauFields({ mode, code, note, seconds, onCode, onNote, onS
   return (
     <>
       {mode === "edit" ? (
-        <TextEntry label="Mã CO" value={code} onChange={onCode} placeholder="CO26090405992" uppercase />
+        <TextEntry label="Mã BP" value={code} onChange={onCode} placeholder="BP2610190007-1" uppercase disabled />
       ) : (
         <ListEntry label="Danh sách mã BP" value={code} onChange={onCode} placeholder="Nhập mã BP" uppercase />
       )}

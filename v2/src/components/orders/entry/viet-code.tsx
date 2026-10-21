@@ -5,9 +5,9 @@ export function VietCodeFields({ mode, code, note, seconds, onCode, onNote, onSe
   return (
     <>
       {mode === "edit" ? (
-        <TextEntry label="Mã CO" value={code} onChange={onCode} placeholder="CO26090405992" uppercase />
+        <TextEntry label="Mã code" value={code} onChange={onCode} placeholder="print('hello world')" uppercase disabled />
       ) : (
-        <ListEntry label="Danh sách mã đơn" value={code} onChange={onCode} placeholder={CO_CODES_PLACEHOLDER} uppercase />
+        <ListEntry label="Danh sách code" value={code} onChange={onCode} placeholder={"Nhập code"} uppercase />
       )}
       {mode === "edit" ? <SecondsEntry value={seconds} onChange={onSeconds} /> : null}
       <NoteEntry value={note} onChange={onNote} />

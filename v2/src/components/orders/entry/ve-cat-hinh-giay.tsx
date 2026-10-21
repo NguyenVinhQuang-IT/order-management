@@ -5,7 +5,7 @@ export function VeCatHinhGiayFields({ mode, code, note, seconds, onCode, onNote,
   return (
     <>
       {mode === "edit" ? (
-        <TextEntry label="Hình thể giày" value={code} onChange={onCode} placeholder="Nhập hình thể giày" />
+        <TextEntry label="Hình thể giày" value={code} onChange={onCode} placeholder="Nhập hình thể giày" disabled />
       ) : (
         <ListEntry
           label="Hình thể giày"

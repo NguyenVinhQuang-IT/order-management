@@ -5,7 +5,7 @@ export function LamLayoutFields({ mode, code, note, seconds, onCode, onNote, onS
   return (
     <>
       {mode === "edit" ? (
-        <TextEntry label="Mã CO" value={code} onChange={onCode} placeholder="CO26090405992" uppercase />
+        <TextEntry label="Mã SO" value={code} onChange={onCode} placeholder="SO26101700364" uppercase disabled />
       ) : (
         <ListEntry label="Nhập mã SO" value={code} onChange={onCode} placeholder={SO_CODES_PLACEHOLDER} uppercase />
       )}

@@ -17,6 +17,7 @@ export function TextEntry({
   placeholder,
   uppercase = false,
   digits = false,
+  disabled = false
 }: {
   label: string;
   value: string;
@@ -24,6 +25,7 @@ export function TextEntry({
   placeholder?: string;
   uppercase?: boolean;
   digits?: boolean;
+  disabled?: boolean
 }) {
   return (
     <label className="flex flex-col gap-2 text-sm">
@@ -32,6 +34,7 @@ export function TextEntry({
         value={value}
         placeholder={placeholder}
         inputMode={digits ? "numeric" : "text"}
+        disabled={disabled}
         spellCheck={false}
         onChange={(event) => {
           let next = event.target.value;
@@ -90,20 +93,9 @@ export function NoteEntry({
   );
 }
 
-export function SecondsEntry({
-  value,
-  onChange,
-}: {
+export function SecondsEntry(_props: {
   value: string;
   onChange: (value: string) => void;
 }) {
-  return (
-    <TextEntry
-      label="Thời gian hoàn thành (giây)"
-      value={value}
-      onChange={onChange}
-      placeholder="Không bắt buộc"
-      digits
-    />
-  );
+  return null;
 }
