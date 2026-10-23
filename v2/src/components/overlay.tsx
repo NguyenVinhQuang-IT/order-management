@@ -1,8 +1,9 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import type { OverlayProps } from "@/types/overlay";
 
-export function Overlay({ label, onClose, children }: OverlayProps) {
+export function Overlay({ label, onClose, children, panelClassName }: OverlayProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
@@ -12,7 +13,7 @@ export function Overlay({ label, onClose, children }: OverlayProps) {
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="w-full max-w-lg rounded-2xl border border-border bg-popover p-5 shadow-2xl"
+        className={cn("w-full max-w-lg rounded-2xl border border-border bg-popover p-5 shadow-2xl", panelClassName)}
         onMouseDown={(event) => event.stopPropagation()}
       >
         {children}

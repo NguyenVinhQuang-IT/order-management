@@ -8,4 +8,6 @@ export type EntryPanelProps = {
   onCode: (value: string) => void;
   onNote: (value: string) => void;
   onSeconds: (value: string) => void;
+  addMethod?: "manual" | "scan";
+  onAddMethodChange?: (method: "manual" | "scan") => void;
 };

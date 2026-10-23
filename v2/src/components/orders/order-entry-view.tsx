@@ -13,11 +13,13 @@ import { cn } from "@/lib/utils";
 import type { OrderEntryViewProps, OrderProcessOption, OrderRow } from "@/types/order-entry-view";
 import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxClear, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor, } from "@/components/ui/combobox";
 import { EntryFields } from "@/components/orders/entry/entry-fields";
+import { EntryPreviewDialog } from "@/components/orders/entry-preview-dialog";
 import { stageIdForLabel } from "@/components/orders/entry/stages";
 import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
 import { deleteOrders, loadOrders, updateOrder } from "@/lib/order-api";
+import { previewXepBanNhanDonCodes } from "@/lib/xep-ban-nhan-don-codes";
 import { saveProcessSeconds } from "@/lib/process-api";
 import { sileo, Toaster } from "sileo";
 
@@ -562,11 +564,17 @@ function EntryDialog({
   const [seconds, setSeconds] = useState(order?.seconds ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [addMethod, setAddMethod] = useState<"manual" | "scan">("manual");
+  const [preview, setPreview] = useState<ReturnType<typeof previewXepBanNhanDonCodes> | null>(null);
   const stageId = stageIdForLabel(process);
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!order) {
+      if (stageId === "xep-ban-nhan-don" && addMethod === "manual") {
+        setPreview(previewXepBanNhanDonCodes(codes));
+        return;
+      }
       onClose();
       return;
     }
@@ -600,7 +608,10 @@ function EntryDialog({
             onChange={(event) => {
               const next = event.target.value;
               setProcess(next);
-              if (!order && next !== process) setCodes("");
+              if (!order && next !== process) {
+                setCodes("");
+                setAddMethod("manual");
+              }
             }}
             className={cn(fieldClass, order ? "bg-[#f3f3f3] text-[#5c5c5c]" : "bg-background")}
           >
@@ -622,6 +633,8 @@ function EntryDialog({
             onCode={setCodes}
             onNote={setNote}
             onSeconds={setSeconds}
+            addMethod={addMethod}
+            onAddMethodChange={setAddMethod}
           />
         ) : (
           <p className="text-[13px] text-[#737373]">Chọn công đoạn để nhập số liệu.</p>
@@ -636,6 +649,17 @@ function EntryDialog({
           </Button>
         </div>
       </form>
+      {preview ? (
+        <EntryPreviewDialog
+          before={preview.before}
+          after={preview.after}
+          onClose={() => setPreview(null)}
+          onConfirm={() => {
+            setPreview(null);
+            onClose();
+          }}
+        />
+      ) : null}
     </BaseDialog>
   );
 }

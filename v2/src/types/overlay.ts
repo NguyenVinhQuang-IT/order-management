@@ -4,4 +4,5 @@ export type OverlayProps = {
   label: string;
   onClose: () => void;
   children: ReactNode;
+  panelClassName?: string;
 };

@@ -18,8 +18,16 @@ export function XepBanNhanDonFields({
   onNote,
   onSeconds,
   className,
+  addMethod,
+  onAddMethodChange,
 }: EntryPanelProps & { className?: string }) {
-  const [addTab, setAddTab] = useState(0);
+  const [addTab, setAddTab] = useState(addMethod === "scan" ? 1 : 0);
+  const selectedTab = addMethod === "scan" ? 1 : addMethod === "manual" ? 0 : addTab;
+
+  function selectTab(index: number) {
+    setAddTab(index);
+    onAddMethodChange?.(index === 1 ? "scan" : "manual");
+  }
   const [scanCode, setScanCode] = useState("");
   const [panelHeight, setPanelHeight] = useState(0);
   const [clipPanel, setClipPanel] = useState(false);
@@ -36,7 +44,7 @@ export function XepBanNhanDonFields({
     }
     setClipPanel(true);
     setPanelHeight(next);
-  }, [addTab]);
+  }, [selectedTab]);
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
@@ -46,9 +54,9 @@ export function XepBanNhanDonFields({
         <div className="flex flex-col gap-3">
           <LiquidTabs
             tabs={ADD_TABS}
-            value={addTab}
+            value={selectedTab}
             variant="toy"
-            onValueChange={setAddTab}
+            onValueChange={selectTab}
             label="Cách thêm đơn"
             className="gap-0 overflow-x-hidden"
           />
@@ -60,7 +68,7 @@ export function XepBanNhanDonFields({
             className={clipPanel ? "overflow-hidden" : undefined}
           >
             <div ref={panelRef}>
-              {addTab === 0 ? (
+              {selectedTab === 0 ? (
                 <ListEntry label="Danh sách mã đơn" value={code} onChange={onCode} placeholder={CO_CODES_PLACEHOLDER} uppercase resizable={false} />
               ) : (
                 <TextEntry label="Mã quét" value={scanCode} onChange={setScanCode} placeholder="CO26090405992" uppercase />

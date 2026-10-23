@@ -4,4 +4,5 @@ export type BaseDialogProps = {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  panelClassName?: string;
 };
