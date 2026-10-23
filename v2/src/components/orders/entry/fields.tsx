@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 export const entryFieldClass =
   "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
@@ -55,6 +56,8 @@ export function ListEntry({
   placeholder,
   hint = LIST_HINT,
   uppercase = false,
+  resizable = true,
+  className,
 }: {
   label: string;
   value: string;
@@ -62,6 +65,8 @@ export function ListEntry({
   placeholder?: string;
   hint?: string;
   uppercase?: boolean;
+  resizable?: boolean;
+  className?: string;
 }) {
   return (
     <label className="flex flex-col gap-2 text-sm">
@@ -74,7 +79,11 @@ export function ListEntry({
         onChange={(event) =>
           onChange(uppercase ? event.target.value.toUpperCase() : event.target.value)
         }
-        className="min-h-28 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={cn(
+          "min-h-28 rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+          resizable ? "resize-y" : "resize-none",
+          className,
+        )}
       />
       <span className="text-[12px] leading-5 text-[#737373]">{hint}</span>
     </label>
