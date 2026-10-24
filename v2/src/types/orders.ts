@@ -19,7 +19,6 @@ export type OrderListResult = {
 
 export type OrderKey = {
   code: string;
-  enteredAt: string;
 };
 
 export type OrderUpdateInput = OrderKey & {

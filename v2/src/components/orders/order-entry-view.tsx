@@ -512,7 +512,7 @@ export function OrderEntryView({
           onConfirm={async () => {
             const rows = pendingDelete ?? [];
             try {
-              const message = await deleteOrders(rows.map((row) => ({ code: row.code, enteredAt: row.enteredAt })));
+              const message = await deleteOrders(rows.map((row) => ({ code: row.code })));
               sileo.success({ title: message, description: rows.map((row) => row.code).join(", ") });
               setPendingDelete(null);
               await loadPage(page);
@@ -583,7 +583,6 @@ function EntryDialog({
     try {
       const message = await updateOrder({
         code: order.code,
-        enteredAt: order.enteredAt,
         note: note.trim(),
       });
       sileo.success({ title: message, description: order.code });

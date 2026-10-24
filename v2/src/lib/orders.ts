@@ -60,17 +60,8 @@ function enteredAtText() {
   return sql<string>`to_char(${ordersTable.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 }
 
-const ENTERED_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
-
-function orderKeyFilter(code: string, enteredAt: string): SQL {
-  return sql`${ordersTable.code} = ${code} and ${ordersTable.createdAt} = ${enteredAt}::timestamptz`;
-}
-
-function orderKeysFilter(items: OrderKey[]): SQL {
-  return sql.join(
-    items.map((item) => orderKeyFilter(item.code, item.enteredAt)),
-    sql` or `,
-  );
+function orderCodesFilter(codes: string[]) {
+  return inArray(ordersTable.code, codes);
 }
 
 function toOrderRow(row: {
@@ -138,14 +129,11 @@ export async function listRecentOrders(): Promise<OrderListResult> {
 
 function readOrderKey(value: unknown): OrderKey {
   if (!value || typeof value !== "object") throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
-  const record = value as { code?: unknown; enteredAt?: unknown };
+  const record = value as { code?: unknown };
   if (typeof record.code !== "string" || record.code === "") {
     throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
   }
-  if (typeof record.enteredAt !== "string" || !ENTERED_AT.test(record.enteredAt)) {
-    throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
-  }
-  return { code: record.code, enteredAt: record.enteredAt };
+  return { code: record.code };
 }
 
 export function parseOrderUpdate(body: unknown): OrderUpdateInput {
@@ -167,7 +155,7 @@ export function parseOrderDelete(body: unknown): OrderKey[] {
   const keys: OrderKey[] = [];
   for (const item of items) {
     const key = readOrderKey(item);
-    const token = `${key.code}\0${key.enteredAt}`;
+    const token = key.code;
     if (seen.has(token)) continue;
     seen.add(token);
     keys.push(key);
@@ -188,7 +176,7 @@ export async function updateOrder(actor: OrderActor, input: OrderUpdateInput) {
     const [current] = await tx
       .select({ employeeId: ordersTable.employeeId })
       .from(ordersTable)
-      .where(orderKeyFilter(input.code, input.enteredAt))
+      .where(eq(ordersTable.code, input.code))
       .limit(1);
     if (!current) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
     assertOwner(actor, current.employeeId, "edit");
@@ -196,7 +184,7 @@ export async function updateOrder(actor: OrderActor, input: OrderUpdateInput) {
     const updated = await tx
       .update(ordersTable)
       .set({ note: input.note })
-      .where(orderKeyFilter(input.code, input.enteredAt))
+      .where(eq(ordersTable.code, input.code))
       .returning({ code: ordersTable.code });
     if (updated.length === 0) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
   });
@@ -204,19 +192,19 @@ export async function updateOrder(actor: OrderActor, input: OrderUpdateInput) {
 
 export async function deleteOrders(actor: OrderActor, items: OrderKey[]) {
   await getDb().transaction(async (tx) => {
+    const codes = items.map((item) => item.code);
     const found = await tx
       .select({
         code: ordersTable.code,
         employeeId: ordersTable.employeeId,
-        enteredAt: enteredAtText(),
       })
       .from(ordersTable)
-      .where(orderKeysFilter(items));
-    if (found.length !== items.length) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
+      .where(orderCodesFilter(codes));
+    if (found.length !== codes.length) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
     for (const row of found) assertOwner(actor, row.employeeId, "delete");
     const deleted = await tx
       .delete(ordersTable)
-      .where(orderKeysFilter(items))
+      .where(orderCodesFilter(codes))
       .returning({ code: ordersTable.code });
     if (deleted.length !== items.length) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
   });
