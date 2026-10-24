@@ -22,6 +22,22 @@ import { deleteOrders, loadOrders, updateOrder } from "@/lib/order-api";
 import { previewXepBanNhanDonCodes } from "@/lib/xep-ban-nhan-don-codes";
 import { saveProcessSeconds } from "@/lib/process-api";
 import { sileo, Toaster } from "sileo";
+import { AvatarGroup } from "@/components/ui/avatar-group";
+
+const NOTE_AVATARS = ["Alex", "Sarah", "Mike", "Emma", "David", "Olivia"].map((label) => ({
+  src: "https://api.dicebear.com/10.x/lorelei/svg?seed=" + label,
+  label,
+}));
+
+function mockNoteAvatars(code: string) {
+  let hash = 0;
+  for (let index = 0; index < code.length; index += 1) {
+    hash = (hash + code.charCodeAt(index) * (index + 1)) % 997;
+  }
+  if (hash % 2 === 0) return [];
+  const count = (hash % NOTE_AVATARS.length) + 1;
+  return NOTE_AVATARS.slice(0, count);
+}
 
 const PAGE_SIZES = [50, 100, 200, 300] as const;
 
@@ -171,9 +187,11 @@ export function OrderEntryView({
         id: "note",
         header: "Ghi chú",
         copyValue: (row) => row.note,
-        cell: (row) => (
-          <span className="text-[13px] text-[#5c5c5c]">{row.note || "—"}</span>
-        ),
+        cell: (row) => {
+          const avatars = mockNoteAvatars(row.code);
+          if (avatars.length === 0) return null;
+          return <AvatarGroup avatars={avatars} maxVisible={4} size={36} overlap={12} />;
+        },
       },
       {
         id: "actions",
