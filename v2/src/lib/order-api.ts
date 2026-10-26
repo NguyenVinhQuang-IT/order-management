@@ -1,5 +1,6 @@
 import type { ApiEnvelope } from "@/types/api";
 import type { OrderRow } from "@/types/order-entry-view";
+import type { OrderNote } from "@/types/order-notes";
 import type { OrderKey, OrderListQuery, OrderListResult, OrderUpdateInput } from "@/types/orders";
 
 async function readOrders(response: Response): Promise<OrderListResult> {
@@ -42,6 +43,42 @@ export async function updateOrder(input: OrderUpdateInput) {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(input),
+    }),
+  );
+}
+
+async function readNote(response: Response) {
+  const body = (await response.json()) as ApiEnvelope & { note?: OrderNote };
+  if (body.status !== "success" || !body.note) throw new Error(body.message || "Có lỗi xảy ra");
+  return { message: body.message, note: body.note };
+}
+
+export async function createOrderNote(code: string, body: string) {
+  return readNote(
+    await fetch("/api/order-notes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code, body }),
+    }),
+  );
+}
+
+export async function updateOrderNote(code: string, id: string, body: string) {
+  return readNote(
+    await fetch("/api/order-notes", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code, id, body }),
+    }),
+  );
+}
+
+export async function deleteOrderNote(code: string, id: string) {
+  return readMessage(
+    await fetch("/api/order-notes", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code, id }),
     }),
   );
 }

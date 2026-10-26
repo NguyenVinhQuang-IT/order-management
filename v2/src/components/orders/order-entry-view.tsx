@@ -18,39 +18,53 @@ import { stageIdForLabel } from "@/components/orders/entry/stages";
 import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
-import { deleteOrders, loadOrders, updateOrder } from "@/lib/order-api";
+import { createOrderNote, deleteOrderNote, deleteOrders, loadOrders, updateOrder, updateOrderNote } from "@/lib/order-api";
 import { previewXepBanNhanDonCodes } from "@/lib/xep-ban-nhan-don-codes";
 import { saveProcessSeconds } from "@/lib/process-api";
 import { sileo, Toaster } from "sileo";
 import { AvatarGroup } from "@/components/ui/avatar-group";
-import { CommentThread, type ThreadComment } from "@/components/arc/comment-thread/comment-thread";
+import { CommentThread, type CommentThreadEvent, type ThreadComment } from "@/components/arc/comment-thread/comment-thread";
+import type { OrderNote } from "@/types/order-notes";
 
-const NOTE_AVATARS = ["Alex", "Sarah", "Mike", "Emma", "David", "Olivia"].map((label) => ({
-  src: "https://api.dicebear.com/10.x/lorelei/svg?seed=" + label,
-  label,
-}));
-
-function mockComments(code: string): ThreadComment[] {
-  return mockNoteAvatars(code).map((avatar, index) => ({
-    id: `${code}-${index}`,
-    author: {
-      id: avatar.label ?? String(index),
-      name: avatar.label ?? "Ghi chú",
-      avatar: avatar.src,
-    },
-    body: "Ghi chú mẫu cho đơn này.",
-    createdAt: "17/10",
-  }));
+function noteAvatar(name: string) {
+  return "https://api.dicebear.com/10.x/lorelei/svg?seed=" + name;
 }
 
-function mockNoteAvatars(code: string) {
-  let hash = 0;
-  for (let index = 0; index < code.length; index += 1) {
-    hash = (hash + code.charCodeAt(index) * (index + 1)) % 997;
+function noteAvatars(notes: OrderNote[]) {
+  const seen = new Set<string>();
+  const avatars: { src: string; label: string }[] = [];
+  for (const note of notes) {
+    if (seen.has(note.employeeId)) continue;
+    seen.add(note.employeeId);
+    avatars.push({ src: noteAvatar(note.employeeName), label: note.employeeName });
   }
-  if (hash % 2 === 0) return [];
-  const count = (hash % NOTE_AVATARS.length) + 1;
-  return NOTE_AVATARS.slice(0, count);
+  return avatars;
+}
+
+function toThreadComment(note: OrderNote): ThreadComment {
+  return {
+    id: note.id,
+    author: {
+      id: note.employeeId,
+      name: note.employeeName,
+      avatar: noteAvatar(note.employeeName),
+    },
+    body: note.body,
+    createdAt: formatWhen(note.createdAt),
+  };
+}
+
+function notesFromComments(comments: ThreadComment[], previous: OrderNote[]) {
+  return comments.filter((comment) => !comment.deleted).map((comment) => {
+    const existing = previous.find((note) => note.id === comment.id);
+    return {
+      id: comment.id,
+      employeeId: comment.author.id,
+      employeeName: comment.author.name,
+      body: comment.body,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+  });
 }
 
 const PAGE_SIZES = [50, 100, 200, 300] as const;
@@ -200,9 +214,9 @@ export function OrderEntryView({
       {
         id: "note",
         header: "Ghi chú",
-        copyValue: (row) => row.note,
+        copyValue: (row) => row.notes.map((note) => note.body).join("\n"),
         cell: (row) => {
-          const avatars = mockNoteAvatars(row.code);
+          const avatars = noteAvatars(row.notes);
           return (
             <div className="flex h-9 items-center">
               {avatars.length > 0 ? (
@@ -478,6 +492,15 @@ export function OrderEntryView({
           row={detail}
           allowed={canChangeOrder(detail)}
           currentUser={currentCommentUser(cards, accountId)}
+          people={cards.map((card) => ({
+            id: card.id,
+            name: card.name,
+            avatar: noteAvatar(card.name),
+          }))}
+          onNotesChange={(notes) => {
+            setOrderRows((current) => current.map((item) => (item.code === detail.code ? { ...item, notes } : item)));
+            setDetail((current) => (current?.code === detail.code ? { ...current, notes } : current));
+          }}
           onClose={() => setDetail(null)}
           onEdit={() => openEdit(detail)}
           onDelete={() => {
@@ -542,7 +565,7 @@ function currentCommentUser(cards: OrderEntryViewProps["cards"], accountId: stri
   return {
     id: accountId ?? "guest",
     name,
-    avatar: "https://api.dicebear.com/10.x/lorelei/svg?seed=" + name,
+    avatar: noteAvatar(name),
   };
 }
 
@@ -581,6 +604,8 @@ function OrderDetailDialog({
   row,
   allowed,
   currentUser,
+  people,
+  onNotesChange,
   onClose,
   onEdit,
   onDelete,
@@ -588,10 +613,49 @@ function OrderDetailDialog({
   row: OrderRow;
   allowed: boolean;
   currentUser: { id: string; name: string; avatar: string };
+  people: { id: string; name: string; avatar: string }[];
+  onNotesChange: (notes: OrderNote[]) => void;
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const [comments, setComments] = useState(() => row.notes.map(toThreadComment));
+
+  async function onCommentsChange(next: ThreadComment[], event: CommentThreadEvent) {
+    const previous = comments;
+    setComments(next);
+    try {
+      if (event.type === "reply") {
+        const saved = await createOrderNote(row.code, event.comment.body);
+        const merged = next.map((item) => (item.id === event.comment.id ? toThreadComment(saved.note) : item));
+        setComments(merged);
+        onNotesChange(notesFromComments(merged, row.notes));
+        sileo.success({ title: saved.message, description: row.code });
+        return;
+      }
+      if (event.type === "edit") {
+        const saved = await updateOrderNote(row.code, event.id, event.body);
+        const merged = next.map((item) => (item.id === event.id ? { ...item, body: saved.note.body } : item));
+        setComments(merged);
+        onNotesChange(notesFromComments(merged, row.notes));
+        sileo.success({ title: saved.message, description: row.code });
+        return;
+      }
+      if (event.type === "delete") {
+        const message = await deleteOrderNote(row.code, event.id);
+        onNotesChange(notesFromComments(next, row.notes));
+        sileo.success({ title: message, description: row.code });
+      }
+    } catch (reason) {
+      setComments(previous);
+      const message = reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra";
+      sileo.error({
+        title: event.type === "delete" ? "Không xóa được" : "Không lưu được",
+        description: message,
+      });
+    }
+  }
+
   return (
     <BaseDialog title={row.code} onClose={onClose} panelClassName="flex max-h-[85vh] max-w-xl flex-col overflow-y-auto">
       <dl className="grid grid-cols-[7rem_1fr] gap-y-2 text-[13px]">
@@ -608,7 +672,9 @@ function OrderDetailDialog({
         <CommentThread
           title="Ghi chú"
           currentUser={currentUser}
-          defaultComments={mockComments(row.code)}
+          people={people}
+          comments={comments}
+          onCommentsChange={(next, event) => void onCommentsChange(next, event)}
           placeholder="Viết ghi chú, hoặc @tên"
           nowLabel="Vừa xong"
           labels={COMMENT_LABELS}

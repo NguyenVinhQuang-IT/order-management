@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
 import { EmployeeError } from "@/lib/employees";
+import { listNotesForOrders } from "@/lib/order-notes";
 import { ordersTable } from "@/models/orders";
 import { processTable } from "@/models/process";
 import type { OrderRow } from "@/types/order-entry-view";
@@ -44,7 +45,7 @@ function orderFilters(input: OrderListQuery) {
       const pattern = likePattern(term);
       return or(
         sql`${ordersTable.code} ilike ${pattern} escape '\\'`,
-        sql`${ordersTable.note} ilike ${pattern} escape '\\'`,
+        sql`exists (select 1 from order_note where order_note.order_code = ${ordersTable.code} and order_note.is_deleted = false and order_note.body ilike ${pattern} escape '\\')`,
         sql`${processTable.name} ilike ${pattern} escape '\\'`,
         sql`cast(${ordersTable.employeeId} as text) ilike ${pattern} escape '\\'`,
       );
@@ -64,14 +65,16 @@ function orderCodesFilter(codes: string[]) {
   return inArray(ordersTable.code, codes);
 }
 
-function toOrderRow(row: {
-  code: string;
-  enteredAt: string;
-  employeeId: number;
-  note: string;
-  processName: string | null;
-  seconds: number | null;
-}): OrderRow {
+function toOrderRow(
+  row: {
+    code: string;
+    enteredAt: string;
+    employeeId: number;
+    processName: string | null;
+    seconds: number | null;
+  },
+  notes: OrderRow["notes"],
+): OrderRow {
   return {
     id: `${row.code}|${row.enteredAt}`,
     code: row.code,
@@ -79,7 +82,8 @@ function toOrderRow(row: {
     employeeId: String(row.employeeId),
     seconds: row.seconds == null ? "" : String(row.seconds),
     enteredAt: row.enteredAt,
-    note: row.note,
+    note: "",
+    notes,
   };
 }
 
@@ -101,7 +105,6 @@ export async function listOrders(input: OrderListQuery): Promise<OrderListResult
       code: ordersTable.code,
       enteredAt: enteredAtText(),
       employeeId: ordersTable.employeeId,
-      note: ordersTable.note,
       processName: processTable.name,
       seconds: processTable.seconds,
     })
@@ -111,8 +114,13 @@ export async function listOrders(input: OrderListQuery): Promise<OrderListResult
     .orderBy(desc(ordersTable.createdAt), desc(ordersTable.code))
     .limit(limit)
     .offset((page - 1) * limit);
+  const notes = await listNotesForOrders(rows.map((row) => row.code));
 
-  return { items: rows.map(toOrderRow), page, pageCount };
+  return {
+    items: rows.map((row) => toOrderRow(row, notes.get(row.code) ?? [])),
+    page,
+    pageCount,
+  };
 }
 
 export async function listRecentOrders(): Promise<OrderListResult> {

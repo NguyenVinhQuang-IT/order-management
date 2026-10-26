@@ -1,3 +1,5 @@
+import type { OrderNote } from "@/types/order-notes";
+
 export type OrderRow = {
   id: string;
   code: string;
@@ -6,6 +8,7 @@ export type OrderRow = {
   seconds: string;
   enteredAt: string;
   note: string;
+  notes: OrderNote[];
 };
 
 export type OrderCardOption = {
