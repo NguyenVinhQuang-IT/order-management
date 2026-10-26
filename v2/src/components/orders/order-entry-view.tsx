@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardListIcon, CopyIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, IdCardIcon, MoreHorizontalIcon, PlusIcon, } from "lucide-react";
+import { ClipboardListIcon, CopyIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, IdCardIcon, PlusIcon, } from "lucide-react";
 import { BaseDialog } from "@/components/base-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelection } from "@/components/data-table";
@@ -23,11 +23,25 @@ import { previewXepBanNhanDonCodes } from "@/lib/xep-ban-nhan-don-codes";
 import { saveProcessSeconds } from "@/lib/process-api";
 import { sileo, Toaster } from "sileo";
 import { AvatarGroup } from "@/components/ui/avatar-group";
+import { CommentThread, type ThreadComment } from "@/components/arc/comment-thread/comment-thread";
 
 const NOTE_AVATARS = ["Alex", "Sarah", "Mike", "Emma", "David", "Olivia"].map((label) => ({
   src: "https://api.dicebear.com/10.x/lorelei/svg?seed=" + label,
   label,
 }));
+
+function mockComments(code: string): ThreadComment[] {
+  return mockNoteAvatars(code).map((avatar, index) => ({
+    id: `${code}-${index}`,
+    author: {
+      id: avatar.label ?? String(index),
+      name: avatar.label ?? "Ghi chú",
+      avatar: avatar.src,
+    },
+    body: "Ghi chú mẫu cho đơn này.",
+    createdAt: "17/10",
+  }));
+}
 
 function mockNoteAvatars(code: string) {
   let hash = 0;
@@ -80,11 +94,11 @@ export function OrderEntryView({
   const cardAnchor = useComboboxAnchor();
   const tableRef = useRef<DataTableHandle<OrderRow>>(null);
   const [selectionSummary, setSelectionSummary] = useState<DataTableSelection | null>(null);
-  const [menuId, setMenuId] = useState<string | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
   const [editing, setEditing] = useState<OrderRow | null>(null);
   const [secondsOpen, setSecondsOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<OrderRow[] | null>(null);
+  const [detail, setDetail] = useState<OrderRow | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [orderRows, setOrderRows] = useState(orders);
   const [page, setPage] = useState(1);
@@ -134,7 +148,7 @@ export function OrderEntryView({
   }
 
   function openEdit(row: OrderRow) {
-    setMenuId(null);
+    setDetail(null);
     setEntryOpen(false);
     setEditing(row);
   }
@@ -189,59 +203,17 @@ export function OrderEntryView({
         copyValue: (row) => row.note,
         cell: (row) => {
           const avatars = mockNoteAvatars(row.code);
-          if (avatars.length === 0) return null;
-          return <AvatarGroup avatars={avatars} maxVisible={4} size={36} overlap={12} />;
-        },
-      },
-      {
-        id: "actions",
-        header: "Thao tác",
-        cell: (row) => {
-          const allowed = canChangeOrder(row);
           return (
-            <div className="relative">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Thao tác ${row.code}`}
-                aria-expanded={menuId === row.id}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setMenuId((current) => (current === row.id ? null : row.id));
-                }}
-              >
-                <MoreHorizontalIcon />
-              </Button>
-              {menuId === row.id ? (
-                <div className="absolute right-0 z-20 mt-1 w-36 rounded-lg border border-border bg-popover p-1 text-sm shadow-lg">
-                  <button
-                    type="button"
-                    disabled={!allowed}
-                    className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-muted disabled:pointer-events-none disabled:text-[#b5b5b5] disabled:hover:bg-transparent"
-                    onClick={() => openEdit(row)}
-                  >
-                    Sửa
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!allowed}
-                    className="block w-full rounded-md px-2 py-1.5 text-left text-destructive hover:bg-muted disabled:pointer-events-none disabled:text-[#b5b5b5] disabled:hover:bg-transparent"
-                    onClick={() => {
-                      setMenuId(null);
-                      setPendingDelete([row]);
-                    }}
-                  >
-                    Xóa
-                  </button>
-                </div>
+            <div className="flex h-9 items-center">
+              {avatars.length > 0 ? (
+                <AvatarGroup avatars={avatars} maxVisible={4} size={36} overlap={12} />
               ) : null}
             </div>
           );
         },
       },
     ],
-    [menuId, canManage, accountId],
+    [],
   );
 
   function requestDeleteSelection() {
@@ -479,6 +451,7 @@ export function OrderEntryView({
               empty="Dữ liệu rỗng."
               loading={loading}
               onSelectionChange={setSelectionSummary}
+              onRowDoubleClick={setDetail}
               className="min-w-0 flex-1"
             />
             <Pagination
@@ -500,6 +473,19 @@ export function OrderEntryView({
         <span>{orderRows.length} đơn</span>
       </div>
 
+      {detail ? (
+        <OrderDetailDialog
+          row={detail}
+          allowed={canChangeOrder(detail)}
+          currentUser={currentCommentUser(cards, accountId)}
+          onClose={() => setDetail(null)}
+          onEdit={() => openEdit(detail)}
+          onDelete={() => {
+            setPendingDelete([detail]);
+            setDetail(null);
+          }}
+        />
+      ) : null}
       {entryOpen || (editing != null && canChangeOrder(editing)) ? (
         <EntryDialog
           processes={processes}
@@ -549,6 +535,98 @@ export function OrderEntryView({
   );
 }
 
+
+function currentCommentUser(cards: OrderEntryViewProps["cards"], accountId: string | null) {
+  const account = cards.find((item) => item.id === accountId);
+  const name = account?.name ?? "Bạn";
+  return {
+    id: accountId ?? "guest",
+    name,
+    avatar: "https://api.dicebear.com/10.x/lorelei/svg?seed=" + name,
+  };
+}
+
+const COMMENT_LABELS = {
+  thread: "Ghi chú",
+  commentCount: (count: number) => `${count} ghi chú`,
+  peopleCount: (count: number) => `${count} người`,
+  resolve: "Xong",
+  resolved: "Đã xong",
+  reopen: "Mở lại",
+  empty: "Chưa có ghi chú.",
+  reply: "Trả lời",
+  edit: "Sửa",
+  delete: "Xóa",
+  cancel: "Hủy",
+  send: "Gửi",
+  save: "Lưu",
+  editComment: "Sửa ghi chú",
+  edited: "đã sửa",
+  deleteConfirm: "Xóa ghi chú này?",
+  deletedText: "Ghi chú đã được xóa",
+  deletedComment: "Ghi chú đã xóa",
+  replyingTo: (name: string) => `Trả lời ${name}`,
+  cancelReply: "Hủy trả lời",
+  showReplies: (count: number) => `Hiện ${count} trả lời`,
+  hideReplies: "Ẩn trả lời",
+  addReaction: "Thêm cảm xúc",
+  closeReactions: "Đóng",
+  reactions: "Cảm xúc",
+  reactWith: (emoji: string) => `Thả ${emoji}`,
+  reactionCount: (emoji: string, count: number) => `${emoji} ${count}`,
+  mentions: "Người",
+};
+
+function OrderDetailDialog({
+  row,
+  allowed,
+  currentUser,
+  onClose,
+  onEdit,
+  onDelete,
+}: {
+  row: OrderRow;
+  allowed: boolean;
+  currentUser: { id: string; name: string; avatar: string };
+  onClose: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <BaseDialog title={row.code} onClose={onClose} panelClassName="flex max-h-[85vh] max-w-xl flex-col overflow-y-auto">
+      <dl className="grid grid-cols-[7rem_1fr] gap-y-2 text-[13px]">
+        <dt className="text-[#737373]">Công đoạn</dt>
+        <dd className="text-[#171717]">{row.process}</dd>
+        <dt className="text-[#737373]">Mã NV</dt>
+        <dd className="text-[#171717]">{row.employeeId}</dd>
+        <dt className="text-[#737373]">Giây</dt>
+        <dd className="text-[#171717]">{row.seconds || "—"}</dd>
+        <dt className="text-[#737373]">Thời gian</dt>
+        <dd className="text-[#171717]">{formatWhen(row.enteredAt)}</dd>
+      </dl>
+      <div className="mt-4 h-[min(420px,50vh)] shrink-0">
+        <CommentThread
+          title="Ghi chú"
+          currentUser={currentUser}
+          defaultComments={mockComments(row.code)}
+          placeholder="Viết ghi chú, hoặc @tên"
+          nowLabel="Vừa xong"
+          labels={COMMENT_LABELS}
+        />
+      </div>
+      {allowed ? (
+        <div className="mt-6 flex justify-end gap-2">
+          <Button type="button" variant="destructive" onClick={onDelete}>
+            Xóa
+          </Button>
+          <Button type="button" onClick={onEdit}>
+            Sửa
+          </Button>
+        </div>
+      ) : null}
+    </BaseDialog>
+  );
+}
 
 function FilterGroup({
   label,

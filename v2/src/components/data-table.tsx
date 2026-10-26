@@ -50,6 +50,7 @@ export function DataTable<T extends Record<string, any>>({
   empty = "Không có dữ liệu.",
   loading = false,
   onSelectionChange,
+  onRowDoubleClick,
   className,
 }: {
   ref?: Ref<DataTableHandle<T>>;
@@ -59,6 +60,7 @@ export function DataTable<T extends Record<string, any>>({
   empty?: string;
   loading?: boolean;
   onSelectionChange?: (selection: DataTableSelection | null) => void;
+  onRowDoubleClick?: (row: T) => void;
   className?: string;
 }) {
   const tableId = useId();
@@ -67,6 +69,7 @@ export function DataTable<T extends Record<string, any>>({
   const dragRef = useRef<GridAnchor | null>(null);
   const selectionRef = useRef<Selection | null>(null);
   const toggleRef = useRef(false);
+  const rowClickRef = useRef<{ row: number; at: number } | null>(null);
   const dataRef = useRef(data);
   const selectedRowsRef = useRef<T[]>([]);
   const onSelectionChangeRef = useRef(onSelectionChange);
@@ -341,13 +344,13 @@ export function DataTable<T extends Record<string, any>>({
           <tbody>
             {loading ? (
               Array.from({ length: Math.max(data.length, 8) }, (_, rowIndex) => (
-                <tr key={`skeleton-${rowIndex}`} className="border-b border-[#f0f0f0] last:border-0">
+                <tr key={`skeleton-${rowIndex}`} className="border-b border-divider-soft last:border-0">
                   {columnDefs.map((column) => (
                     <td key={column.id} className="px-3 py-4">
                       <div
                         className={cn(
                           "h-4 animate-pulse rounded bg-[#ececec]",
-                          column.id === "actions" ? "w-8" : "w-3/5",
+                          "w-3/5",
                         )}
                       />
                     </td>
@@ -362,7 +365,21 @@ export function DataTable<T extends Record<string, any>>({
               </tr>
             ) : (
               table.getRowModel().rows.map((row, rowIndex) => (
-                <tr key={row.id} className="border-b border-[#f0f0f0] last:border-0">
+                <tr
+                  key={row.id}
+                  className="border-b border-divider-soft last:border-0"
+                  onPointerUp={(event) => {
+                    if (!onRowDoubleClick || event.button !== 0) return;
+                    const now = Date.now();
+                    const last = rowClickRef.current;
+                    if (last && last.row === rowIndex && now - last.at < 400) {
+                      rowClickRef.current = null;
+                      onRowDoubleClick(row.original);
+                      return;
+                    }
+                    rowClickRef.current = { row: rowIndex, at: now };
+                  }}
+                >
                   {row.getAllCells().map((cell) => {
                     const columnIndex = copyIndex(cell.column.id);
                     const picked =
