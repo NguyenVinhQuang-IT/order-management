@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { EmployeeError } from "@/lib/employees";
-import { listNotesForOrders } from "@/lib/order-notes";
+import { listNotesForOrders, orderNoteKey } from "@/lib/order-notes";
 import { acceptProcessCode, processCodeMessage, processCodeRule } from "@/lib/process-codes";
 import { orderNoteTable } from "@/models/order-note";
 import { ordersTable } from "@/models/orders";
@@ -47,7 +47,7 @@ function orderFilters(input: OrderListQuery) {
       const pattern = likePattern(term);
       return or(
         sql`${ordersTable.code} ilike ${pattern} escape '\\'`,
-        sql`exists (select 1 from order_note where order_note.order_code = ${ordersTable.code} and order_note.is_deleted = false and order_note.body ilike ${pattern} escape '\\')`,
+        sql`exists (select 1 from order_note where order_note.order_code = ${ordersTable.code} and order_note.process_id = ${ordersTable.processId} and order_note.is_deleted = false and order_note.body ilike ${pattern} escape '\\')`,
         sql`${processTable.name} ilike ${pattern} escape '\\'`,
         sql`cast(${ordersTable.employeeId} as text) ilike ${pattern} escape '\\'`,
       );
@@ -63,13 +63,15 @@ function enteredAtText() {
   return sql<string>`to_char(${ordersTable.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 }
 
-function orderCodesFilter(codes: string[]) {
-  return inArray(ordersTable.code, codes);
+function orderKeysFilter(items: OrderKey[]) {
+  const filters = items.map((item) => and(eq(ordersTable.code, item.code), eq(ordersTable.processId, item.processId)));
+  return or(...filters);
 }
 
 function toOrderRow(
   row: {
     code: string;
+    processId: number;
     enteredAt: string;
     employeeId: number;
     processName: string | null;
@@ -78,8 +80,9 @@ function toOrderRow(
   notes: OrderRow["notes"],
 ): OrderRow {
   return {
-    id: `${row.code}|${row.enteredAt}`,
+    id: `${row.code}|${row.processId}|${row.enteredAt}`,
     code: row.code,
+    processId: String(row.processId),
     process: row.processName ?? "",
     employeeId: String(row.employeeId),
     seconds: row.seconds == null ? "" : String(row.seconds),
@@ -104,6 +107,7 @@ export async function listOrders(input: OrderListQuery): Promise<OrderListResult
   const rows = await db
     .select({
       code: ordersTable.code,
+      processId: ordersTable.processId,
       enteredAt: enteredAtText(),
       employeeId: ordersTable.employeeId,
       processName: processTable.name,
@@ -115,10 +119,10 @@ export async function listOrders(input: OrderListQuery): Promise<OrderListResult
     .orderBy(desc(ordersTable.createdAt), desc(ordersTable.code))
     .limit(limit)
     .offset((page - 1) * limit);
-  const notes = await listNotesForOrders(rows.map((row) => row.code));
+  const notes = await listNotesForOrders(rows.map((row) => ({ code: row.code, processId: row.processId })));
 
   return {
-    items: rows.map((row) => toOrderRow(row, notes.get(row.code) ?? [])),
+    items: rows.map((row) => toOrderRow(row, notes.get(orderNoteKey(row.code, row.processId)) ?? [])),
     page,
     pageCount,
   };
@@ -138,11 +142,13 @@ export async function listRecentOrders(): Promise<OrderListResult> {
 
 function readOrderKey(value: unknown): OrderKey {
   if (!value || typeof value !== "object") throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
-  const record = value as { code?: unknown };
+  const record = value as { code?: unknown; processId?: unknown };
   if (typeof record.code !== "string" || record.code === "") {
     throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
   }
-  return { code: record.code };
+  const processId = typeof record.processId === "number" ? record.processId : Number(record.processId);
+  if (!Number.isInteger(processId) || processId <= 0) throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
+  return { code: record.code, processId };
 }
 
 function isPostgresCode(error: unknown, code: string): boolean {
@@ -186,6 +192,7 @@ export async function createOrder(actor: OrderActor, input: OrderCreateInput) {
       if (input.note) {
         await tx.insert(orderNoteTable).values({
           orderCode: code,
+          processId: process.id,
           employeeId: actor.id,
           body: input.note,
         });
@@ -209,7 +216,7 @@ export function parseOrderDelete(body: unknown): OrderKey[] {
   const keys: OrderKey[] = [];
   for (const item of items) {
     const key = readOrderKey(item);
-    const token = key.code;
+    const token = orderNoteKey(key.code, key.processId);
     if (seen.has(token)) continue;
     seen.add(token);
     keys.push(key);
@@ -224,20 +231,20 @@ function assertOwner(actor: OrderActor, employeeId: number) {
 
 export async function deleteOrders(actor: OrderActor, items: OrderKey[]) {
   await getDb().transaction(async (tx) => {
-    const codes = items.map((item) => item.code);
     const found = await tx
       .select({
         code: ordersTable.code,
+        processId: ordersTable.processId,
         employeeId: ordersTable.employeeId,
       })
       .from(ordersTable)
-      .where(orderCodesFilter(codes));
-    if (found.length !== codes.length) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
+      .where(orderKeysFilter(items));
+    if (found.length !== items.length) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
     for (const row of found) assertOwner(actor, row.employeeId);
     const deleted = await tx
       .delete(ordersTable)
-      .where(orderCodesFilter(codes))
-      .returning({ code: ordersTable.code });
+      .where(orderKeysFilter(items))
+      .returning({ code: ordersTable.code, processId: ordersTable.processId });
     if (deleted.length !== items.length) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
   });
 }

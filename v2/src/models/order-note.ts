@@ -5,6 +5,7 @@ import type { OrderNoteHistory } from "@/types/order-notes";
 export const orderNoteTable = pgTable("order_note", {
   id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
   orderCode: text("order_code").notNull(),
+  processId: integer("process_id").notNull(),
   employeeId: integer("employee_id").notNull(),
   body: text("body").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

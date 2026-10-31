@@ -19,6 +19,7 @@ export type OrderListResult = {
 
 export type OrderKey = {
   code: string;
+  processId: number;
 };
 
 export type OrderCreateInput = {

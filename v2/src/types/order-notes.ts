@@ -13,9 +13,16 @@ export type OrderNote = {
 
 export type OrderNoteCreateInput = {
   code: string;
+  processId: number;
   body: string;
 };
 
 export type OrderNoteUpdateInput = OrderNoteCreateInput & {
+  id: number;
+};
+
+export type OrderNoteDeleteInput = {
+  code: string;
+  processId: number;
   id: number;
 };

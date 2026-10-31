@@ -540,8 +540,8 @@ export function OrderEntryView({
             avatar: noteAvatar(card.name),
           }))}
           onNotesChange={(notes) => {
-            setOrderRows((current) => current.map((item) => (item.code === detail.code ? { ...item, notes } : item)));
-            setDetail((current) => (current?.code === detail.code ? { ...current, notes } : current));
+            setOrderRows((current) => current.map((item) => (sameOrder(item, detail) ? { ...item, notes } : item)));
+            setDetail((current) => (current && sameOrder(current, detail) ? { ...current, notes } : current));
           }}
           onClose={() => setDetail(null)}
           onDelete={() => {
@@ -577,7 +577,7 @@ export function OrderEntryView({
           onConfirm={async () => {
             const rows = pendingDelete ?? [];
             try {
-              const message = await deleteOrders(rows.map((row) => ({ code: row.code })));
+              const message = await deleteOrders(rows.map((row) => ({ code: row.code, processId: Number(row.processId) })));
               sileo.success({ title: message, description: rows.map((row) => row.code).join(", ") });
               setPendingDelete(null);
               await loadPage(page);
@@ -615,6 +615,10 @@ export function OrderEntryView({
   );
 }
 
+
+function sameOrder(left: OrderRow, right: OrderRow) {
+  return left.code === right.code && left.processId === right.processId;
+}
 
 function currentCommentUser(cards: OrderEntryViewProps["cards"], accountId: string | null) {
   const account = cards.find((item) => item.id === accountId);
@@ -681,7 +685,7 @@ function OrderDetailDialog({
     setComments(next);
     try {
       if (event.type === "reply") {
-        const saved = await createOrderNote(row.code, event.comment.body);
+        const saved = await createOrderNote(row.code, Number(row.processId), event.comment.body);
         const merged = next.map((item) => (item.id === event.comment.id ? toThreadComment(saved.note) : item));
         setComments(merged);
         onNotesChange(notesFromComments(merged, row.notes));
@@ -689,7 +693,7 @@ function OrderDetailDialog({
         return;
       }
       if (event.type === "edit") {
-        const saved = await updateOrderNote(row.code, event.id, event.body);
+        const saved = await updateOrderNote(row.code, Number(row.processId), event.id, event.body);
         const merged = next.map((item) => (item.id === event.id ? { ...item, body: saved.note.body } : item));
         setComments(merged);
         onNotesChange(notesFromComments(merged, row.notes));
@@ -697,7 +701,7 @@ function OrderDetailDialog({
         return;
       }
       if (event.type === "delete") {
-        const message = await deleteOrderNote(row.code, event.id);
+        const message = await deleteOrderNote(row.code, Number(row.processId), event.id);
         onNotesChange(notesFromComments(next, row.notes));
         sileo.success({ title: message, description: row.code });
       }

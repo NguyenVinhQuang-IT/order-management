@@ -3,8 +3,14 @@ import { EmployeeError } from "@/lib/employees";
 import { employeeTable } from "@/models/employee";
 import { orderNoteTable } from "@/models/order-note";
 import { ordersTable } from "@/models/orders";
-import type { OrderNote, OrderNoteCreateInput, OrderNoteHistory, OrderNoteUpdateInput } from "@/types/order-notes";
-import type { OrderActor } from "@/types/orders";
+import type {
+  OrderNote,
+  OrderNoteCreateInput,
+  OrderNoteDeleteInput,
+  OrderNoteHistory,
+  OrderNoteUpdateInput,
+} from "@/types/order-notes";
+import type { OrderActor, OrderKey } from "@/types/orders";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 function noteTime(value: Date | string) {
@@ -27,13 +33,18 @@ function toOrderNote(row: {
   };
 }
 
-export async function listNotesForOrders(codes: string[]) {
+export function orderNoteKey(code: string, processId: number) {
+  return `${processId}:${code}`;
+}
+
+export async function listNotesForOrders(orders: OrderKey[]) {
   const notes = new Map<string, OrderNote[]>();
-  if (codes.length === 0) return notes;
+  if (orders.length === 0) return notes;
   const rows = await getDb()
     .select({
       id: orderNoteTable.id,
       orderCode: orderNoteTable.orderCode,
+      processId: orderNoteTable.processId,
       employeeId: orderNoteTable.employeeId,
       employeeName: employeeTable.name,
       body: orderNoteTable.body,
@@ -41,12 +52,13 @@ export async function listNotesForOrders(codes: string[]) {
     })
     .from(orderNoteTable)
     .innerJoin(employeeTable, eq(employeeTable.id, orderNoteTable.employeeId))
-    .where(and(inArray(orderNoteTable.orderCode, codes), eq(orderNoteTable.isDeleted, false)))
+    .where(and(inArray(orderNoteTable.orderCode, orders.map((order) => order.code)), eq(orderNoteTable.isDeleted, false)))
     .orderBy(asc(orderNoteTable.createdAt), asc(orderNoteTable.id));
   for (const row of rows) {
-    const list = notes.get(row.orderCode) ?? [];
+    const key = orderNoteKey(row.orderCode, row.processId);
+    const list = notes.get(key) ?? [];
     list.push(toOrderNote(row));
-    notes.set(row.orderCode, list);
+    notes.set(key, list);
   }
   return notes;
 }
@@ -75,6 +87,12 @@ function readBody(value: unknown) {
   return value.trim();
 }
 
+function readProcessId(value: unknown) {
+  const processId = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(processId) || processId <= 0) throw new EmployeeError("Thiếu dữ liệu ghi chú.", 400);
+  return processId;
+}
+
 function readId(value: unknown) {
   if (typeof value !== "string" || !/^\d+$/.test(value)) {
     throw new EmployeeError("Thiếu dữ liệu ghi chú.", 400);
@@ -86,32 +104,41 @@ function readId(value: unknown) {
 
 export function parseOrderNoteCreate(body: unknown): OrderNoteCreateInput {
   if (!body || typeof body !== "object") throw new EmployeeError("Thiếu dữ liệu ghi chú.", 400);
-  const record = body as { code?: unknown; body?: unknown };
-  return { code: readCode(record.code), body: readBody(record.body) };
+  const record = body as { code?: unknown; processId?: unknown; body?: unknown };
+  return { code: readCode(record.code), processId: readProcessId(record.processId), body: readBody(record.body) };
 }
 
 export function parseOrderNoteUpdate(body: unknown): OrderNoteUpdateInput {
   if (!body || typeof body !== "object") throw new EmployeeError("Thiếu dữ liệu ghi chú.", 400);
-  const record = body as { code?: unknown; id?: unknown; body?: unknown };
-  return { code: readCode(record.code), id: readId(record.id), body: readBody(record.body) };
+  const record = body as { code?: unknown; processId?: unknown; id?: unknown; body?: unknown };
+  return {
+    code: readCode(record.code),
+    processId: readProcessId(record.processId),
+    id: readId(record.id),
+    body: readBody(record.body),
+  };
 }
 
-export function parseOrderNoteDelete(body: unknown) {
+export function parseOrderNoteDelete(body: unknown): OrderNoteDeleteInput {
   if (!body || typeof body !== "object") throw new EmployeeError("Thiếu dữ liệu ghi chú.", 400);
-  const record = body as { code?: unknown; id?: unknown };
-  return { code: readCode(record.code), id: readId(record.id) };
+  const record = body as { code?: unknown; processId?: unknown; id?: unknown };
+  return { code: readCode(record.code), processId: readProcessId(record.processId), id: readId(record.id) };
 }
 
-async function requireOrder(code: string) {
+async function requireOrder(code: string, processId: number) {
   const [order] = await getDb()
     .select({ code: ordersTable.code })
     .from(ordersTable)
-    .where(eq(ordersTable.code, code))
+    .where(and(eq(ordersTable.code, code), eq(ordersTable.processId, processId)))
     .limit(1);
   if (!order) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
 }
 
-async function requireOwnNote(code: string, id: number, actor: OrderActor, action: "edit" | "delete") {
+function noteOfOrder(code: string, processId: number, id: number) {
+  return and(eq(orderNoteTable.id, id), eq(orderNoteTable.orderCode, code), eq(orderNoteTable.processId, processId));
+}
+
+async function requireOwnNote(code: string, processId: number, id: number, actor: OrderActor, action: "edit" | "delete") {
   const [note] = await getDb()
     .select({
       id: orderNoteTable.id,
@@ -119,7 +146,7 @@ async function requireOwnNote(code: string, id: number, actor: OrderActor, actio
       isDeleted: orderNoteTable.isDeleted,
     })
     .from(orderNoteTable)
-    .where(and(eq(orderNoteTable.id, id), eq(orderNoteTable.orderCode, code)))
+    .where(noteOfOrder(code, processId, id))
     .limit(1);
   if (!note || note.isDeleted) throw new EmployeeError("Không tìm thấy ghi chú.", 404);
   if (note.employeeId !== actor.id) {
@@ -131,11 +158,12 @@ async function requireOwnNote(code: string, id: number, actor: OrderActor, actio
 }
 
 export async function createOrderNote(actor: OrderActor, name: string, input: OrderNoteCreateInput) {
-  await requireOrder(input.code);
+  await requireOrder(input.code, input.processId);
   const [created] = await getDb()
     .insert(orderNoteTable)
     .values({
       orderCode: input.code,
+      processId: input.processId,
       employeeId: actor.id,
       body: input.body,
     })
@@ -162,7 +190,7 @@ export async function updateOrderNote(actor: OrderActor, name: string, input: Or
         histories: orderNoteTable.histories,
       })
       .from(orderNoteTable)
-      .where(and(eq(orderNoteTable.id, input.id), eq(orderNoteTable.orderCode, input.code)))
+      .where(noteOfOrder(input.code, input.processId, input.id))
       .limit(1)
       .for("update");
     if (!current || current.isDeleted) throw new EmployeeError("Không tìm thấy ghi chú.", 404);
@@ -180,7 +208,7 @@ export async function updateOrderNote(actor: OrderActor, name: string, input: Or
         updatedAt: new Date(),
         histories,
       })
-      .where(and(eq(orderNoteTable.id, input.id), eq(orderNoteTable.orderCode, input.code), eq(orderNoteTable.isDeleted, false)))
+      .where(and(noteOfOrder(input.code, input.processId, input.id), eq(orderNoteTable.isDeleted, false)))
       .returning({
         id: orderNoteTable.id,
         employeeId: orderNoteTable.employeeId,
@@ -192,12 +220,12 @@ export async function updateOrderNote(actor: OrderActor, name: string, input: Or
   });
 }
 
-export async function deleteOrderNote(actor: OrderActor, input: { code: string; id: number }) {
-  await requireOwnNote(input.code, input.id, actor, "delete");
+export async function deleteOrderNote(actor: OrderActor, input: OrderNoteDeleteInput) {
+  await requireOwnNote(input.code, input.processId, input.id, actor, "delete");
   const deleted = await getDb()
     .update(orderNoteTable)
     .set({ isDeleted: true })
-    .where(and(eq(orderNoteTable.id, input.id), eq(orderNoteTable.orderCode, input.code), eq(orderNoteTable.isDeleted, false)))
+    .where(and(noteOfOrder(input.code, input.processId, input.id), eq(orderNoteTable.isDeleted, false)))
     .returning({ id: orderNoteTable.id });
   if (deleted.length === 0) throw new EmployeeError("Không tìm thấy ghi chú.", 404);
 }

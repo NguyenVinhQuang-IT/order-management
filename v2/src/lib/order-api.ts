@@ -53,32 +53,32 @@ async function readNote(response: Response) {
   return { message: body.message, note: body.note };
 }
 
-export async function createOrderNote(code: string, body: string) {
+export async function createOrderNote(code: string, processId: number, body: string) {
   return readNote(
     await fetch("/api/order-notes", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code, body }),
+      body: JSON.stringify({ code, processId, body }),
     }),
   );
 }
 
-export async function updateOrderNote(code: string, id: string, body: string) {
+export async function updateOrderNote(code: string, processId: number, id: string, body: string) {
   return readNote(
     await fetch("/api/order-notes", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code, id, body }),
+      body: JSON.stringify({ code, processId, id, body }),
     }),
   );
 }
 
-export async function deleteOrderNote(code: string, id: string) {
+export async function deleteOrderNote(code: string, processId: number, id: string) {
   return readMessage(
     await fetch("/api/order-notes", {
       method: "DELETE",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code, id }),
+      body: JSON.stringify({ code, processId, id }),
     }),
   );
 }

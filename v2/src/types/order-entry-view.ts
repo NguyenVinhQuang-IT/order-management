@@ -3,6 +3,7 @@ import type { OrderNote } from "@/types/order-notes";
 export type OrderRow = {
   id: string;
   code: string;
+  processId: string;
   process: string;
   employeeId: string;
   seconds: string;
