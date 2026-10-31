@@ -11,6 +11,12 @@ export function acceptSoCode(line: string) {
   return SO_CODE.test(code) ? code : null;
 }
 
+export function acceptBpCode(line: string) {
+  const BP_CODE = /^BP.{9,}$/;
+  const code = line.trim().toUpperCase();
+  return BP_CODE.test(code) ? code : null;
+}
+
 export function acceptNumberCode(line: string) {
   const code = line.trim();
   return /^\d+$/.test(code) ? code : null;
