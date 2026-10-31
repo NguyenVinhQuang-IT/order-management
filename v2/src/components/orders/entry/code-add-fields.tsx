@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import type { CodeAddFieldsProps } from "@/types/code-add-fields";
 import { entryFieldClass, ListEntry } from "./fields";
 
-const FLASH_MS = 700;
+const FLASH_MS = 180;
 const ADD_TABS = ["Thêm thủ công", "Thêm với máy quét"];
 
 export function CodeAddFields({
@@ -119,7 +119,7 @@ function ScanCodeEntry({
   const [pending, setPending] = useState(false);
   const shake = useAnimation();
   const reducedMotion = useReducedMotion();
-  const locked = pending || tone === "ok";
+  const locked = pending;
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -163,16 +163,17 @@ function ScanCodeEntry({
       showFailure(reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra");
       return;
     }
+    busyRef.current = false;
     setPending(false);
     if (note.trim()) onNote("");
     onAdded?.();
+    onChange("");
     setTone("ok");
+    inputRef.current?.focus();
+    if (flashRef.current != null) window.clearTimeout(flashRef.current);
     flashRef.current = window.setTimeout(() => {
       flashRef.current = null;
-      busyRef.current = false;
-      onChange("");
-      setTone("idle");
-      inputRef.current?.focus();
+      setTone((current) => (current === "ok" ? "idle" : current));
     }, FLASH_MS);
   }
 
@@ -188,7 +189,7 @@ function ScanCodeEntry({
           readOnly={locked}
           onChange={(event) => {
             onChange(event.target.value.toUpperCase());
-            if (tone === "bad") {
+            if (tone !== "idle") {
               setTone("idle");
               setMessage("");
             }
