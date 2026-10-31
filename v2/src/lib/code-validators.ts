@@ -11,6 +11,12 @@ export function acceptSoCode(line: string) {
   return SO_CODE.test(code) ? code : null;
 }
 
+export function acceptPdCode(line: string) {
+  const PD_CODE = /^PD\d{9}$/;
+  const code = line.trim().toUpperCase();
+  return PD_CODE.test(code) ? code : null;
+}
+
 export function acceptBpCode(line: string) {
   const BP_CODE = /^BP.{9,}$/;
   const code = line.trim().toUpperCase();

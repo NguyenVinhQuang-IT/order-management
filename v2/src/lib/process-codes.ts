@@ -1,4 +1,4 @@
-import { acceptBpCode, acceptCoCode, acceptNonEmptyCode, acceptNumberCode, acceptSoCode, acceptStoredNumberCode } from "@/lib/code-validators";
+import { acceptBpCode, acceptCoCode, acceptNonEmptyCode, acceptNumberCode, acceptPdCode, acceptSoCode, acceptStoredNumberCode } from "@/lib/code-validators";
 import type { CodePreview, CodeRule } from "@/types/process-codes";
 
 const coRule: CodeRule = {
@@ -33,6 +33,11 @@ const bpRule: CodeRule = {
   accept: acceptBpCode,
 };
 
+const pdRule: CodeRule = {
+  message: "Mã PD không hợp lệ.",
+  accept: acceptPdCode,
+};
+
 const nonEmptyRule: CodeRule = {
   message: "Hình thể giày không được để trống.",
   accept: acceptNonEmptyCode,
@@ -58,6 +63,7 @@ const rulesByProcessId: Partial<Record<number, CodeRule>> = {
   11: bpRule,
   12: coRule,
   13: nonEmptyRule,
+  14: pdRule,
 };
 
 export function processCodeRule(processId: number) {
