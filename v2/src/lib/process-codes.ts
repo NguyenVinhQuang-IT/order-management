@@ -9,6 +9,7 @@ const coRule: CodeRule = {
 // Id cố định trong bảng process. Nhiều id có thể trỏ cùng một rule.
 const rulesByProcessId: Partial<Record<number, CodeRule>> = {
   1: coRule,
+  2: coRule,
 };
 
 export function processCodeRule(processId: number) {
