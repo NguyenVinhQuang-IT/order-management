@@ -1,10 +1,12 @@
 import { getDb } from "@/lib/db";
 import { EmployeeError } from "@/lib/employees";
 import { listNotesForOrders } from "@/lib/order-notes";
+import { acceptProcessCode, processCodeMessage, processCodeRule } from "@/lib/process-codes";
+import { orderNoteTable } from "@/models/order-note";
 import { ordersTable } from "@/models/orders";
 import { processTable } from "@/models/process";
 import type { OrderRow } from "@/types/order-entry-view";
-import type { OrderActor, OrderKey, OrderListQuery, OrderListResult, OrderUpdateInput } from "@/types/orders";
+import type { OrderActor, OrderCreateInput, OrderKey, OrderListQuery, OrderListResult } from "@/types/orders";
 import { and, count, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 
 export const ORDER_PAGE_SIZES = [50, 100, 200, 300] as const;
@@ -82,7 +84,6 @@ function toOrderRow(
     employeeId: String(row.employeeId),
     seconds: row.seconds == null ? "" : String(row.seconds),
     enteredAt: row.enteredAt,
-    note: "",
     notes,
   };
 }
@@ -144,11 +145,56 @@ function readOrderKey(value: unknown): OrderKey {
   return { code: record.code };
 }
 
-export function parseOrderUpdate(body: unknown): OrderUpdateInput {
-  const key = readOrderKey(body);
-  const record = body as { note?: unknown };
-  if (typeof record.note !== "string") throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
-  return { ...key, note: record.note.trim() };
+function isPostgresCode(error: unknown, code: string): boolean {
+  if (!error || typeof error !== "object") return false;
+  const current = error as { code?: unknown; errno?: unknown; cause?: unknown };
+  if (current.code === code || String(current.errno ?? "") === code) return true;
+  return isPostgresCode(current.cause, code);
+}
+
+export function parseOrderCreate(body: unknown): OrderCreateInput {
+  if (!body || typeof body !== "object") throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
+  const record = body as { code?: unknown; processId?: unknown; note?: unknown };
+  if (typeof record.code !== "string" || record.code.trim() === "") {
+    throw new EmployeeError("Thiếu dữ liệu đơn hàng.", 400);
+  }
+  const processId = typeof record.processId === "number" ? record.processId : Number(record.processId);
+  if (!Number.isInteger(processId) || processId <= 0) throw new EmployeeError("Chọn công đoạn.", 400);
+  const note = typeof record.note === "string" ? record.note.trim() : "";
+  return { code: record.code.trim(), processId, note };
+}
+
+export async function createOrder(actor: OrderActor, input: OrderCreateInput) {
+  const [process] = await getDb()
+    .select({ id: processTable.id })
+    .from(processTable)
+    .where(eq(processTable.id, input.processId))
+    .limit(1);
+  if (!process) throw new EmployeeError("Chọn công đoạn.", 400);
+  if (!processCodeRule(process.id)) throw new EmployeeError("Công đoạn này chưa nhận mã.", 400);
+  const code = acceptProcessCode(process.id, input.code);
+  if (!code) throw new EmployeeError(processCodeMessage(process.id), 400);
+
+  try {
+    await getDb().transaction(async (tx) => {
+      await tx.insert(ordersTable).values({
+        code,
+        createdAt: new Date(),
+        employeeId: actor.id,
+        processId: process.id,
+      });
+      if (input.note) {
+        await tx.insert(orderNoteTable).values({
+          orderCode: code,
+          employeeId: actor.id,
+          body: input.note,
+        });
+      }
+    });
+  } catch (error) {
+    if (isPostgresCode(error, "23505")) throw new EmployeeError("Mã đơn đã tồn tại.", 409);
+    throw error;
+  }
 }
 
 export function parseOrderDelete(body: unknown): OrderKey[] {
@@ -171,31 +217,9 @@ export function parseOrderDelete(body: unknown): OrderKey[] {
   return keys;
 }
 
-function assertOwner(actor: OrderActor, employeeId: number, action: "edit" | "delete") {
+function assertOwner(actor: OrderActor, employeeId: number) {
   if (actor.role === "manager" || actor.id === employeeId) return;
-  throw new EmployeeError(
-    action === "edit" ? "Không thể sửa đơn của người khác." : "Không thể xóa đơn của người khác.",
-    403,
-  );
-}
-
-export async function updateOrder(actor: OrderActor, input: OrderUpdateInput) {
-  await getDb().transaction(async (tx) => {
-    const [current] = await tx
-      .select({ employeeId: ordersTable.employeeId })
-      .from(ordersTable)
-      .where(eq(ordersTable.code, input.code))
-      .limit(1);
-    if (!current) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
-    assertOwner(actor, current.employeeId, "edit");
-
-    const updated = await tx
-      .update(ordersTable)
-      .set({ note: input.note })
-      .where(eq(ordersTable.code, input.code))
-      .returning({ code: ordersTable.code });
-    if (updated.length === 0) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
-  });
+  throw new EmployeeError("Không thể xóa đơn của người khác.", 403);
 }
 
 export async function deleteOrders(actor: OrderActor, items: OrderKey[]) {
@@ -209,7 +233,7 @@ export async function deleteOrders(actor: OrderActor, items: OrderKey[]) {
       .from(ordersTable)
       .where(orderCodesFilter(codes));
     if (found.length !== codes.length) throw new EmployeeError("Không tìm thấy đơn hàng.", 404);
-    for (const row of found) assertOwner(actor, row.employeeId, "delete");
+    for (const row of found) assertOwner(actor, row.employeeId);
     const deleted = await tx
       .delete(ordersTable)
       .where(orderCodesFilter(codes))

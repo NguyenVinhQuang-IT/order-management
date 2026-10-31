@@ -142,9 +142,10 @@ async function assertScanCodesFree(codes: string[], exceptId?: number) {
 }
 
 function isPostgresCode(error: unknown, code: string): boolean {
-  const current = error as { code?: string; cause?: unknown };
-  if (current.code === code) return true;
-  return current.cause ? isPostgresCode(current.cause, code) : false;
+  if (!error || typeof error !== "object") return false;
+  const current = error as { code?: unknown; errno?: unknown; cause?: unknown };
+  if (current.code === code || String(current.errno ?? "") === code) return true;
+  return isPostgresCode(current.cause, code);
 }
 
 export async function listEmployees(): Promise<EmployeeRecord[]> {

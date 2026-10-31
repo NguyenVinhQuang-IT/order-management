@@ -7,7 +7,6 @@ export type OrderRow = {
   employeeId: string;
   seconds: string;
   enteredAt: string;
-  note: string;
   notes: OrderNote[];
 };
 

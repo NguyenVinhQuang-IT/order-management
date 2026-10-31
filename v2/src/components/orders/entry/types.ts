@@ -10,4 +10,6 @@ export type EntryPanelProps = {
   onSeconds: (value: string) => void;
   addMethod?: "manual" | "scan";
   onAddMethodChange?: (method: "manual" | "scan") => void;
+  processId?: string;
+  onOrderAdded?: () => void;
 };

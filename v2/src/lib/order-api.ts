@@ -1,7 +1,7 @@
 import type { ApiEnvelope } from "@/types/api";
 import type { OrderRow } from "@/types/order-entry-view";
 import type { OrderNote } from "@/types/order-notes";
-import type { OrderKey, OrderListQuery, OrderListResult, OrderUpdateInput } from "@/types/orders";
+import type { OrderCreateInput, OrderKey, OrderListQuery, OrderListResult } from "@/types/orders";
 
 async function readOrders(response: Response): Promise<OrderListResult> {
   const body = (await response.json()) as ApiEnvelope & {
@@ -37,10 +37,10 @@ async function readMessage(response: Response) {
   return body.message;
 }
 
-export async function updateOrder(input: OrderUpdateInput) {
+export async function createOrder(input: OrderCreateInput) {
   return readMessage(
     await fetch("/api/orders", {
-      method: "PUT",
+      method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(input),
     }),

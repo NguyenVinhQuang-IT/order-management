@@ -1,6 +1,6 @@
 import { apiError, apiResult } from "@/lib/api-result";
 import { EmployeeError, getEmployee } from "@/lib/employees";
-import { deleteOrders, listOrders, parseOrderDelete, parseOrderUpdate, updateOrder } from "@/lib/orders";
+import { createOrder, deleteOrders, listOrders, parseOrderCreate, parseOrderDelete } from "@/lib/orders";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
 import { verifySession } from "@/lib/session-token";
 import { cookies } from "next/headers";
@@ -43,12 +43,12 @@ export async function GET(request: Request) {
   }
 }
 
-export async function PUT(request: Request) {
+export async function POST(request: Request) {
   try {
     const employee = await requireSignedIn();
-    const input = parseOrderUpdate(await request.json());
-    await updateOrder(employee, input);
-    return apiResult(200, "Đã sửa đơn.");
+    const input = parseOrderCreate(await request.json());
+    await createOrder(employee, input);
+    return apiResult(200, "Đã thêm đơn.");
   } catch (error) {
     if (error instanceof SyntaxError) return apiResult(400, "Thiếu dữ liệu đơn hàng.");
     return apiError(error);

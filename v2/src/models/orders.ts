@@ -5,5 +5,4 @@ export const ordersTable = pgTable("orders", {
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
   employeeId: integer("employee_id").notNull(),
   processId: integer("process_id").notNull(),
-  note: text("note").notNull(),
 });

@@ -21,8 +21,15 @@ export type OrderKey = {
   code: string;
 };
 
-export type OrderUpdateInput = OrderKey & {
+export type OrderCreateInput = {
+  code: string;
+  processId: number;
   note: string;
+};
+
+export type OrderAddFailure = {
+  code: string;
+  message: string;
 };
 
 export type OrderActor = {

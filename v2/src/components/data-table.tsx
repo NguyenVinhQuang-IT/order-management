@@ -52,6 +52,7 @@ export function DataTable<T extends Record<string, any>>({
   onSelectionChange,
   onRowDoubleClick,
   className,
+  tableClassName,
 }: {
   ref?: Ref<DataTableHandle<T>>;
   data: T[];
@@ -62,6 +63,7 @@ export function DataTable<T extends Record<string, any>>({
   onSelectionChange?: (selection: DataTableSelection | null) => void;
   onRowDoubleClick?: (row: T) => void;
   className?: string;
+  tableClassName?: string;
 }) {
   const tableId = useId();
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -301,7 +303,7 @@ export function DataTable<T extends Record<string, any>>({
   return (
     <div className={cn("flex h-full min-h-0 flex-col", className)}>
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-220 border-collapse text-sm select-none">
+        <table className={cn("w-full border-collapse text-sm select-none", tableClassName ?? "min-w-220")}>
           <thead className="sticky top-0 z-10 bg-white">
             {table.getHeaderGroups().map((group) => (
               <tr

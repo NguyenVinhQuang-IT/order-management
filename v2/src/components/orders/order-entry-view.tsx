@@ -14,17 +14,18 @@ import type { OrderEntryViewProps, OrderProcessOption, OrderRow } from "@/types/
 import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxClear, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor, } from "@/components/ui/combobox";
 import { EntryFields } from "@/components/orders/entry/entry-fields";
 import { EntryPreviewDialog } from "@/components/orders/entry-preview-dialog";
-import { stageIdForLabel } from "@/components/orders/entry/stages";
+import { OrderAddUptime } from "@/components/orders/order-add-uptime";
 import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
-import { createOrderNote, deleteOrderNote, deleteOrders, loadOrders, updateOrder, updateOrderNote } from "@/lib/order-api";
-import { previewXepBanNhanDonCodes } from "@/lib/xep-ban-nhan-don-codes";
+import { createOrder, createOrderNote, deleteOrderNote, deleteOrders, loadOrders, updateOrderNote } from "@/lib/order-api";
+import { previewProcessCodes, processCodeRule } from "@/lib/process-codes";
 import { saveProcessSeconds } from "@/lib/process-api";
 import { sileo, Toaster } from "sileo";
 import { AvatarGroup } from "@/components/ui/avatar-group";
 import { CommentThread, type CommentThreadEvent, type ThreadComment } from "@/components/arc/comment-thread/comment-thread";
 import type { OrderNote } from "@/types/order-notes";
+import type { OrderAddFailure } from "@/types/orders";
 
 function noteAvatar(name: string) {
   return "https://api.dicebear.com/10.x/lorelei/svg?seed=" + name;
@@ -82,6 +83,21 @@ function formatWhen(iso: string) {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+const failureColumns: DataColumn<OrderAddFailure>[] = [
+  {
+    id: "code",
+    header: "Dữ liệu",
+    copyValue: (row) => row.code,
+    cell: (row) => <span className="text-[15px] font-semibold tracking-tight text-red-600">{row.code}</span>,
+  },
+  {
+    id: "message",
+    header: "Nguyên nhân",
+    copyValue: (row) => row.message,
+    cell: (row) => <span className="text-[13px] text-red-600">{row.message}</span>,
+  },
+];
+
 export function OrderEntryView({
   cards,
   processes,
@@ -109,10 +125,45 @@ export function OrderEntryView({
   const tableRef = useRef<DataTableHandle<OrderRow>>(null);
   const [selectionSummary, setSelectionSummary] = useState<DataTableSelection | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
-  const [editing, setEditing] = useState<OrderRow | null>(null);
   const [secondsOpen, setSecondsOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<OrderRow[] | null>(null);
   const [detail, setDetail] = useState<OrderRow | null>(null);
+  const [addFailures, setAddFailures] = useState<OrderAddFailure[] | null>(null);
+
+  function startAdd(nextCodes: string[], processId: number, note: string) {
+    let barsId = "";
+    // sileo.promise luôn gắn state "loading" cho tới khi promise xong, và
+    // toast loading không nở description. Bar nằm ở toast info để mở ngay.
+    barsId = sileo.info({
+      title: "Đang thêm đơn",
+      position: "top-center",
+      duration: 120000,
+      autopilot: { expand: 0, collapse: 120000 },
+      description: (
+        <OrderAddUptime
+          codes={nextCodes}
+          onAdd={async (code) => {
+            await createOrder({ code, processId, note });
+          }}
+          onDone={(failed) => {
+            void loadPage(1);
+            if (failed.length === 0) {
+              sileo.success({
+                title: "Đã thêm đơn.",
+                description: `${nextCodes.length} mã`,
+                duration: 3000,
+                autopilot: { expand: 0, collapse: 3000 },
+              });
+              return;
+            }
+            sileo.dismiss(barsId);
+            tableRef.current?.clear();
+            setAddFailures(failed);
+          }}
+        />
+      ),
+    });
+  }
   const [copyOpen, setCopyOpen] = useState(false);
   const [orderRows, setOrderRows] = useState(orders);
   const [page, setPage] = useState(1);
@@ -159,12 +210,6 @@ export function OrderEntryView({
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }
-
-  function openEdit(row: OrderRow) {
-    setDetail(null);
-    setEntryOpen(false);
-    setEditing(row);
   }
 
   const columns = useMemo<DataColumn<OrderRow>[]>(
@@ -301,10 +346,7 @@ export function OrderEntryView({
             <Button
               type="button"
               className="h-9 rounded-lg bg-[#171717] px-3 text-[13px] font-medium text-white shadow-none hover:bg-black"
-              onClick={() => {
-                setEditing(null);
-                setEntryOpen(true);
-              }}
+              onClick={() => setEntryOpen(true)}
             >
               <PlusIcon />
               Nhập đơn
@@ -502,22 +544,18 @@ export function OrderEntryView({
             setDetail((current) => (current?.code === detail.code ? { ...current, notes } : current));
           }}
           onClose={() => setDetail(null)}
-          onEdit={() => openEdit(detail)}
           onDelete={() => {
             setPendingDelete([detail]);
             setDetail(null);
           }}
         />
       ) : null}
-      {entryOpen || (editing != null && canChangeOrder(editing)) ? (
+      {entryOpen ? (
         <EntryDialog
           processes={processes}
-          order={editing}
-          onClose={() => {
-            setEntryOpen(false);
-            setEditing(null);
-          }}
-          onSaved={() => loadPage(page)}
+          onClose={() => setEntryOpen(false)}
+          onAddOrders={startAdd}
+          onOrderAdded={() => void loadPage(1)}
         />
       ) : null}
       {canManage && secondsOpen ? (
@@ -554,6 +592,25 @@ export function OrderEntryView({
         />
       ) : null}
       {copyOpen ? <CopyDataDialog onClose={() => setCopyOpen(false)} /> : null}
+      {addFailures ? (
+        <BaseDialog title="Mã chưa thêm được" onClose={() => setAddFailures(null)} panelClassName="max-w-3xl">
+          <div className="h-[min(24rem,50vh)] min-h-0 overflow-hidden rounded-xl border border-[#ececec]">
+            <DataTable
+              data={addFailures}
+              columns={failureColumns}
+              getRowId={(row) => `${row.code}\n${row.message}`}
+              empty="Không có mã lỗi."
+              tableClassName="min-w-full"
+              className="h-full min-w-0"
+            />
+          </div>
+          <div className="mt-6 flex justify-end">
+            <Button type="button" onClick={() => setAddFailures(null)}>
+              Đóng
+            </Button>
+          </div>
+        </BaseDialog>
+      ) : null}
     </div>
   );
 }
@@ -607,7 +664,6 @@ function OrderDetailDialog({
   people,
   onNotesChange,
   onClose,
-  onEdit,
   onDelete,
 }: {
   row: OrderRow;
@@ -616,7 +672,6 @@ function OrderDetailDialog({
   people: { id: string; name: string; avatar: string }[];
   onNotesChange: (notes: OrderNote[]) => void;
   onClose: () => void;
-  onEdit: () => void;
   onDelete: () => void;
 }) {
   const [comments, setComments] = useState(() => row.notes.map(toThreadComment));
@@ -685,9 +740,6 @@ function OrderDetailDialog({
           <Button type="button" variant="destructive" onClick={onDelete}>
             Xóa
           </Button>
-          <Button type="button" onClick={onEdit}>
-            Sửa
-          </Button>
         </div>
       ) : null}
     </BaseDialog>
@@ -711,83 +763,80 @@ function FilterGroup({
 
 function EntryDialog({
   processes,
-  order,
   onClose,
-  onSaved,
+  onAddOrders,
+  onOrderAdded,
 }: {
   processes: OrderProcessOption[];
-  order: OrderRow | null;
   onClose: () => void;
-  onSaved: () => Promise<void>;
+  onAddOrders: (codes: string[], processId: number, note: string) => void;
+  onOrderAdded: () => void;
 }) {
-  const [process, setProcess] = useState(order?.process ?? "");
-  const [codes, setCodes] = useState(order?.code ?? "");
-  const [note, setNote] = useState(order?.note ?? "");
-  const [seconds, setSeconds] = useState(order?.seconds ?? "");
-  const [pending, setPending] = useState(false);
+  const [processId, setProcessId] = useState("");
+  const [codes, setCodes] = useState("");
+  const [note, setNote] = useState("");
+  const [seconds, setSeconds] = useState("");
   const [error, setError] = useState("");
   const [addMethod, setAddMethod] = useState<"manual" | "scan">("manual");
-  const [preview, setPreview] = useState<ReturnType<typeof previewXepBanNhanDonCodes> | null>(null);
-  const stageId = stageIdForLabel(process);
+  const [preview, setPreview] = useState<ReturnType<typeof previewProcessCodes>>(null);
+  const selected = processes.find((item) => item.id === processId) ?? null;
+  const selectedProcessId = Number(selected?.id);
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!order) {
-      if (stageId === "xep-ban-nhan-don" && addMethod === "manual") {
-        setPreview(previewXepBanNhanDonCodes(codes));
-        return;
-      }
-      onClose();
+  function submitNewOrders(lines: string[]) {
+    if (!Number.isInteger(selectedProcessId) || selectedProcessId <= 0) {
+      setError("Chọn công đoạn.");
       return;
     }
-    setPending(true);
-    setError("");
-    try {
-      const message = await updateOrder({
-        code: order.code,
-        note: note.trim(),
-      });
-      sileo.success({ title: message, description: order.code });
-      await onSaved();
-      onClose();
-    } catch (reason) {
-      const message = reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra";
-      setError(message);
-      sileo.error({ title: "Không lưu được", description: message });
-      setPending(false);
+    onAddOrders(lines, selectedProcessId, note.trim());
+    onClose();
+  }
+
+  function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (addMethod === "manual" && processCodeRule(selectedProcessId)) {
+      const next = previewProcessCodes(selectedProcessId, codes);
+      if (!next) {
+        onClose();
+        return;
+      }
+      if (next.after !== "" && next.before === next.after) {
+        submitNewOrders(next.after.split("\n"));
+        return;
+      }
+      setPreview(next);
+      return;
     }
+    onClose();
   }
 
   return (
-    <BaseDialog onClose={onClose} title={order ? "Sửa đơn" : "Nhập đơn"}>
-      <form className="flex flex-col gap-4" onSubmit={(event) => void save(event)}>
+    <BaseDialog onClose={onClose} title="Nhập đơn">
+      <form className="flex flex-col gap-4" onSubmit={save}>
         <label className="flex flex-col gap-2 text-sm">
           Công đoạn
           <select
-            value={process}
-            disabled={order != null}
+            value={processId}
             onChange={(event) => {
               const next = event.target.value;
-              setProcess(next);
-              if (!order && next !== process) {
+              setProcessId(next);
+              if (next !== processId) {
                 setCodes("");
                 setAddMethod("manual");
               }
             }}
-            className={cn(fieldClass, order ? "bg-[#f3f3f3] text-[#5c5c5c]" : "bg-background")}
+            className={cn(fieldClass, "bg-background")}
           >
             <option value="">Chọn công đoạn</option>
             {processes.map((item) => (
-              <option key={item.id} value={item.name}>
+              <option key={item.id} value={item.id}>
                 {item.name}
               </option>
             ))}
           </select>
         </label>
-        {stageId ? (
+        {selected ? (
           <EntryFields
-            stageId={stageId}
-            mode={order ? "edit" : "create"}
+            mode="create"
             code={codes}
             note={note}
             seconds={seconds}
@@ -796,17 +845,19 @@ function EntryDialog({
             onSeconds={setSeconds}
             addMethod={addMethod}
             onAddMethodChange={setAddMethod}
+            processId={selected.id}
+            onOrderAdded={onOrderAdded}
           />
         ) : (
           <p className="text-[13px] text-[#737373]">Chọn công đoạn để nhập số liệu.</p>
         )}
         {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
         <div className="mt-2 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+          <Button type="button" variant="outline" onClick={onClose}>
             Hủy
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Đang lưu" : "Lưu"}
+          <Button type="submit" disabled={codes.trim() === ""}>
+            Lưu
           </Button>
         </div>
       </form>
@@ -816,8 +867,10 @@ function EntryDialog({
           after={preview.after}
           onClose={() => setPreview(null)}
           onConfirm={() => {
+            const lines = preview.after.split("\n").filter((line) => line !== "");
             setPreview(null);
-            onClose();
+            if (lines.length === 0) return;
+            submitNewOrders(lines);
           }}
         />
       ) : null}

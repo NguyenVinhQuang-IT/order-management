@@ -4,8 +4,29 @@ import { useState } from "react";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { DonutChart } from "@/components/arc/donut-chart/donut-chart";
 import { Drawer, DrawerContent, DrawerTrigger } from "@/components/arc/drawer/drawer";
-import { PROCESSES } from "@/components/orders/entry/stages";
 import { StackedBarChart, type StackRow } from "@/components/stats/stacked-bar-chart";
+
+const PROCESSES = [
+  "Xếp bản nhận đơn",
+  "Kiểm đơn với mẫu",
+  "Phân hình thể màu, phân số lượng tem chuyển in",
+  "Lưu thông số sản phẩm",
+  "Sắp xếp seka",
+  "Làm đơn",
+  "Kiểm đơn",
+  "Gửi layout đơn sản xuất",
+  "Làm file bản nhựa",
+  "Làm layout",
+  "Làm đơn mẫu",
+  "Bù đơn",
+  "Vẽ, cắt hình giày",
+  "Lưu macro",
+  "Upload hình giày lên hệ thống",
+  "Viết code",
+  "Lưu size đối chiếu",
+  "Lưu BTW",
+  "Đơn lỗi",
+];
 
 const controlClass =
   "w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";

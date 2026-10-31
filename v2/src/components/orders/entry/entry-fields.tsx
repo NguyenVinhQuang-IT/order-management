@@ -13,39 +13,36 @@ import { LuuSizeDoiChieuFields } from "./luu-size-doi-chieu";
 import { LuuThongSoSanPhamFields } from "./luu-thong-so-san-pham";
 import { PhanHinhTheMauTemChuyenInFields } from "./phan-hinh-the-mau-tem-chuyen-in";
 import { SapXepSekaFields } from "./sap-xep-seka";
-import type { StageId } from "./stages";
 import type { EntryPanelProps } from "./types";
 import { UploadHinhGiayFields } from "./upload-hinh-giay";
 import { VeCatHinhGiayFields } from "./ve-cat-hinh-giay";
 import { VietCodeFields } from "./viet-code";
 import { XepBanNhanDonFields } from "./xep-ban-nhan-don";
 
-const PANELS: Record<StageId, (props: EntryPanelProps) => React.ReactNode> = {
-  "xep-ban-nhan-don": XepBanNhanDonFields,
-  "kiem-don-voi-mau": KiemDonVoiMauFields,
-  "phan-hinh-the-mau-tem-chuyen-in": PhanHinhTheMauTemChuyenInFields,
-  "luu-thong-so-san-pham": LuuThongSoSanPhamFields,
-  "sap-xep-seka": SapXepSekaFields,
-  "lam-don": LamDonFields,
-  "kiem-don": KiemDonFields,
-  "gui-layout-don-san-xuat": GuiLayoutDonSanXuatFields,
-  "lam-file-ban-nhua": LamFileBanNhuaFields,
-  "lam-layout": LamLayoutFields,
-  "lam-don-mau": LamDonMauFields,
-  "bu-don": BuDonFields,
-  "ve-cat-hinh-giay": VeCatHinhGiayFields,
-  "luu-macro": LuuMacroFields,
-  "upload-hinh-giay": UploadHinhGiayFields,
-  "viet-code": VietCodeFields,
-  "luu-size-doi-chieu": LuuSizeDoiChieuFields,
-  "luu-btw": LuuBtwFields,
-  "don-loi": DonLoiFields,
+const PANELS: Partial<Record<number, (props: EntryPanelProps) => React.ReactNode>> = {
+  1: XepBanNhanDonFields,
+  2: KiemDonVoiMauFields,
+  3: PhanHinhTheMauTemChuyenInFields,
+  4: LuuThongSoSanPhamFields,
+  5: SapXepSekaFields,
+  6: LamDonFields,
+  7: KiemDonFields,
+  8: GuiLayoutDonSanXuatFields,
+  9: LamFileBanNhuaFields,
+  10: LamLayoutFields,
+  11: LamDonMauFields,
+  12: BuDonFields,
+  13: VeCatHinhGiayFields,
+  14: LuuMacroFields,
+  15: UploadHinhGiayFields,
+  16: VietCodeFields,
+  17: LuuSizeDoiChieuFields,
+  18: LuuBtwFields,
+  19: DonLoiFields,
 };
 
-export function EntryFields({
-  stageId,
-  ...props
-}: EntryPanelProps & { stageId: StageId }) {
-  const Panel = PANELS[stageId];
-  return <Panel {...props} />;
+export function EntryFields({ processId, ...props }: EntryPanelProps & { processId: string }) {
+  const Panel = PANELS[Number(processId)];
+  if (!Panel) return null;
+  return <Panel processId={processId} {...props} />;
 }
