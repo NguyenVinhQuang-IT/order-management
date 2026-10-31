@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db";
 import { EmployeeError } from "@/lib/employees";
 import { listNotesForOrders, orderNoteKey } from "@/lib/order-notes";
-import { acceptProcessCode, processCodeMessage, processCodeRule } from "@/lib/process-codes";
+import { processCodeRule } from "@/lib/process-codes";
 import { orderNoteTable } from "@/models/order-note";
 import { ordersTable } from "@/models/orders";
 import { processTable } from "@/models/process";
@@ -177,9 +177,10 @@ export async function createOrder(actor: OrderActor, input: OrderCreateInput) {
     .where(eq(processTable.id, input.processId))
     .limit(1);
   if (!process) throw new EmployeeError("Chọn công đoạn.", 400);
-  if (!processCodeRule(process.id)) throw new EmployeeError("Công đoạn này chưa nhận mã.", 400);
-  const code = acceptProcessCode(process.id, input.code);
-  if (!code) throw new EmployeeError(processCodeMessage(process.id), 400);
+  const rule = processCodeRule(process.id);
+  if (!rule) throw new EmployeeError("Công đoạn này chưa nhận mã.", 400);
+  const code = (rule.acceptStored ?? rule.accept)(input.code);
+  if (!code) throw new EmployeeError(rule.message, 400);
 
   try {
     await getDb().transaction(async (tx) => {

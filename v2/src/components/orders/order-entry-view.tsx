@@ -19,7 +19,7 @@ import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
 import { createOrder, createOrderNote, deleteOrderNote, deleteOrders, loadOrders, updateOrderNote } from "@/lib/order-api";
-import { previewProcessCodes, processCodeRule } from "@/lib/process-codes";
+import { previewProcessCodes, processCodeMessage, processCodeRule, storedProcessCode } from "@/lib/process-codes";
 import { saveProcessSeconds } from "@/lib/process-api";
 import { sileo, Toaster } from "sileo";
 import { AvatarGroup } from "@/components/ui/avatar-group";
@@ -131,6 +131,7 @@ export function OrderEntryView({
   const [addFailures, setAddFailures] = useState<OrderAddFailure[] | null>(null);
 
   function startAdd(nextCodes: string[], processId: number, note: string) {
+    const runId = crypto.randomUUID();
     let barsId = "";
     // sileo.promise luôn gắn state "loading" cho tới khi promise xong, và
     // toast loading không nở description. Bar nằm ở toast info để mở ngay.
@@ -141,9 +142,24 @@ export function OrderEntryView({
       autopilot: { expand: 0, collapse: 120000 },
       description: (
         <OrderAddUptime
+          runId={runId}
           codes={nextCodes}
           onAdd={async (code) => {
-            await createOrder({ code, processId, note });
+            if (!processCodeRule(processId)?.store) {
+              await createOrder({ code, processId, note });
+              return;
+            }
+            const createdAt = new Date();
+            const first = storedProcessCode(processId, code, createdAt);
+            if (!first) throw new Error(processCodeMessage(processId));
+            try {
+              await createOrder({ code: first, processId, note });
+            } catch (reason) {
+              if (!(reason instanceof Error) || reason.message !== "Mã đơn đã tồn tại.") throw reason;
+              const second = storedProcessCode(processId, code, createdAt);
+              if (!second) throw reason;
+              await createOrder({ code: second, processId, note });
+            }
           }}
           onDone={(failed) => {
             void loadPage(1);

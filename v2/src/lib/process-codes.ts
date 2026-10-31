@@ -1,4 +1,4 @@
-import { acceptCoCode, acceptNumberCode } from "@/lib/code-validators";
+import { acceptCoCode, acceptNumberCode, acceptStoredNumberCode } from "@/lib/code-validators";
 import type { CodePreview, CodeRule } from "@/types/process-codes";
 
 const coRule: CodeRule = {
@@ -6,9 +6,28 @@ const coRule: CodeRule = {
   accept: acceptCoCode,
 };
 
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function twoRandomDigits() {
+  const bytes = new Uint8Array(1);
+  do crypto.getRandomValues(bytes);
+  while (bytes[0] >= 200);
+  return String(bytes[0] % 100).padStart(2, "0");
+}
+
+export function numberStoredCode(integer: string, createdAt: Date) {
+  const shifted = new Date(createdAt.getTime() + VN_OFFSET_MS);
+  const minute = String(shifted.getUTCMinutes()).padStart(2, "0");
+  const second = String(shifted.getUTCSeconds()).padStart(2, "0");
+  const whole = integer.replace(/^0+(?=\d)/, "");
+  return `${whole}.0000${minute}${second}${twoRandomDigits()}`;
+}
+
 const numberRule: CodeRule = {
   message: "Số không hợp lệ.",
   accept: acceptNumberCode,
+  acceptStored: acceptStoredNumberCode,
+  store: numberStoredCode,
 };
 
 // Id cố định trong bảng process. Nhiều id có thể trỏ cùng một rule.
@@ -30,6 +49,14 @@ export function acceptProcessCode(processId: number, line: string) {
 
 export function processCodeMessage(processId: number) {
   return processCodeRule(processId)?.message ?? "Mã không hợp lệ.";
+}
+
+export function storedProcessCode(processId: number, line: string, createdAt: Date) {
+  const rule = processCodeRule(processId);
+  if (!rule?.store) return null;
+  const integer = rule.accept(line);
+  if (!integer) return null;
+  return rule.store(integer, createdAt);
 }
 
 export function previewProcessCodes(processId: number, raw: string): CodePreview | null {

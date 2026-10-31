@@ -9,3 +9,8 @@ export function acceptNumberCode(line: string) {
   const code = line.trim();
   return /^\d+$/.test(code) ? code : null;
 }
+
+export function acceptStoredNumberCode(line: string) {
+  const code = line.trim();
+  return /^(?:0|[1-9]\d*)\.0000[0-5]\d[0-5]\d\d{2}$/.test(code) ? code : null;
+}

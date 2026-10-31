@@ -4,11 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { OrderAddFailure } from "@/types/orders";
 
+const startedRuns = new Set<string>();
+
 export function OrderAddUptime({
+  runId,
   codes,
   onAdd,
   onDone,
 }: {
+  runId: string;
   codes: string[];
   onAdd: (code: string) => Promise<void>;
   onDone: (failed: OrderAddFailure[]) => void;
@@ -21,11 +25,11 @@ export function OrderAddUptime({
   onDoneRef.current = onDone;
 
   useEffect(() => {
-    let cancelled = false;
+    if (startedRuns.has(runId)) return;
+    startedRuns.add(runId);
     const failures: Array<OrderAddFailure & { index: number }> = [];
     async function run() {
       for (let index = 0; index < codes.length; index += 1) {
-        if (cancelled) return;
         const code = codes[index] ?? "";
         try {
           await onAddRef.current(code);
@@ -36,17 +40,13 @@ export function OrderAddUptime({
             message: reason instanceof Error && reason.message ? reason.message : "Có lỗi xảy ra",
           });
         }
-        if (cancelled) return;
         setFailed([...failures]);
         setDone(index + 1);
       }
-      if (!cancelled) onDoneRef.current(failures.map(({ code, message }) => ({ code, message })));
+      onDoneRef.current(failures.map(({ code, message }) => ({ code, message })));
     }
     void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [codes]);
+  }, [codes, runId]);
 
   const failedAt = new Set(failed.map((item) => item.index));
 
