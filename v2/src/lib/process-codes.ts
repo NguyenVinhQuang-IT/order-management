@@ -1,4 +1,4 @@
-import { acceptCoCode } from "@/lib/code-validators";
+import { acceptCoCode, acceptNumberCode } from "@/lib/code-validators";
 import type { CodePreview, CodeRule } from "@/types/process-codes";
 
 const coRule: CodeRule = {
@@ -6,11 +6,17 @@ const coRule: CodeRule = {
   accept: acceptCoCode,
 };
 
+const numberRule: CodeRule = {
+  message: "Số không hợp lệ.",
+  accept: acceptNumberCode,
+};
+
 // Id cố định trong bảng process. Nhiều id có thể trỏ cùng một rule.
 const rulesByProcessId: Partial<Record<number, CodeRule>> = {
   1: coRule,
   2: coRule,
   3: coRule,
+  4: numberRule,
 };
 
 export function processCodeRule(processId: number) {
