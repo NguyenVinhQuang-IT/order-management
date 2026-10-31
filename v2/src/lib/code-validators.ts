@@ -5,6 +5,12 @@ export function acceptCoCode(line: string) {
   return CO_CODE.test(code) ? code : null;
 }
 
+export function acceptSoCode(line: string) {
+  const SO_CODE = /^SO\d{8,}$/;
+  const code = line.trim().toUpperCase();
+  return SO_CODE.test(code) ? code : null;
+}
+
 export function acceptNumberCode(line: string) {
   const code = line.trim();
   return /^\d+$/.test(code) ? code : null;

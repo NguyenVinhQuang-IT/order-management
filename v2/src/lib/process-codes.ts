@@ -1,4 +1,4 @@
-import { acceptCoCode, acceptNumberCode, acceptStoredNumberCode } from "@/lib/code-validators";
+import { acceptCoCode, acceptNumberCode, acceptSoCode, acceptStoredNumberCode } from "@/lib/code-validators";
 import type { CodePreview, CodeRule } from "@/types/process-codes";
 
 const coRule: CodeRule = {
@@ -23,6 +23,11 @@ export function numberStoredCode(integer: string, createdAt: Date) {
   return `${whole}.0000${minute}${second}${twoRandomDigits()}`;
 }
 
+const soRule: CodeRule = {
+  message: "Mã SO không hợp lệ.",
+  accept: acceptSoCode,
+};
+
 const numberRule: CodeRule = {
   message: "Số không hợp lệ.",
   accept: acceptNumberCode,
@@ -39,6 +44,7 @@ const rulesByProcessId: Partial<Record<number, CodeRule>> = {
   5: numberRule,
   8: coRule,
   9: coRule,
+  10: soRule,
 };
 
 export function processCodeRule(processId: number) {
