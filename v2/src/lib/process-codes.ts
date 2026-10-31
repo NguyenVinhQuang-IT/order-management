@@ -10,6 +10,7 @@ const coRule: CodeRule = {
 const rulesByProcessId: Partial<Record<number, CodeRule>> = {
   1: coRule,
   2: coRule,
+  3: coRule,
 };
 
 export function processCodeRule(processId: number) {
