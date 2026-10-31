@@ -17,6 +17,11 @@ export function acceptBpCode(line: string) {
   return BP_CODE.test(code) ? code : null;
 }
 
+export function acceptNonEmptyCode(line: string) {
+  const code = line.trim();
+  return code === "" ? null : code;
+}
+
 export function acceptNumberCode(line: string) {
   const code = line.trim();
   return /^\d+$/.test(code) ? code : null;
