@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardListIcon, CopyIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, IdCardIcon, PlusIcon, } from "lucide-react";
+import { ClipboardListIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, PlusIcon, } from "lucide-react";
 import { BaseDialog } from "@/components/base-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelection } from "@/components/data-table";
@@ -180,7 +180,6 @@ export function OrderEntryView({
       ),
     });
   }
-  const [copyOpen, setCopyOpen] = useState(false);
   const [orderRows, setOrderRows] = useState(orders);
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(initialPageCount);
@@ -470,13 +469,6 @@ export function OrderEntryView({
               {orderRows.length > 0 ? (
                 <section className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border border-[#e6e6e6] bg-white p-3">
                   <p className="text-[13px] font-medium text-[#171717]">Hành động</p>
-                  <button
-                    type="button"
-                    className="h-9 w-full rounded-lg border border-[#e6e6e6] bg-white px-3 text-left text-[13px] font-medium text-[#171717] hover:bg-[#f3f3f3]"
-                    onClick={() => setCopyOpen(true)}
-                  >
-                    Copy dữ liệu
-                  </button>
                   <AiCopyButton
                     value=""
                     label="Xuất dữ liệu"
@@ -607,7 +599,6 @@ export function OrderEntryView({
           }}
         />
       ) : null}
-      {copyOpen ? <CopyDataDialog onClose={() => setCopyOpen(false)} /> : null}
       {addFailures ? (
         <BaseDialog title="Mã chưa thêm được" onClose={() => setAddFailures(null)} panelClassName="max-w-3xl">
           <div className="h-[min(24rem,50vh)] min-h-0 overflow-hidden rounded-xl border border-[#ececec]">
@@ -973,51 +964,3 @@ function SecondsDialog({
   );
 }
 
-function CopyDataDialog({ onClose }: { onClose: () => void }) {
-  const [kind, setKind] = useState<"codes" | "cards">("codes");
-  const codes: string[] = [];
-  const cards: string[] = [];
-  const lines = kind === "codes" ? codes : cards;
-  const targets = useMemo<AiTarget[]>(
-    () => [
-      {
-        id: "codes",
-        label: "Toàn bộ mã",
-        icon: <CopyIcon />,
-        action: () => setKind("codes"),
-      },
-      {
-        id: "cards",
-        label: "Toàn bộ số thẻ",
-        icon: <IdCardIcon />,
-        action: () => setKind("cards"),
-      },
-    ],
-    [],
-  );
-
-  const title = kind === "codes" ? "Toàn bộ mã" : "Toàn bộ số thẻ";
-
-  return (
-    <BaseDialog onClose={onClose} title={title}>
-      <p className="mb-2 text-[13px] text-[#737373]">{lines.length} dòng</p>
-      <textarea
-        readOnly
-        value={lines.join("\n")}
-        aria-label={title}
-        className="h-64 w-full resize-none rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 font-mono text-[13px] leading-6 text-[#171717] tabular-nums outline-none"
-      />
-      <div className="mt-4 flex justify-end">
-        <AiCopyButton
-          key={kind}
-          value={lines.join("\n")}
-          label={kind === "codes" ? "Copy toàn bộ mã" : "Copy toàn bộ số thẻ"}
-          variant="outline"
-          size="lg"
-          className="rounded-lg border-[#e6e6e6] bg-white text-[#171717] shadow-none"
-          targets={targets}
-        />
-      </div>
-    </BaseDialog>
-  );
-}
