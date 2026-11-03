@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardListIcon, DownloadIcon, FileSpreadsheetIcon, FileTextIcon, PlusIcon, } from "lucide-react";
+import { ClipboardListIcon, PlusIcon, } from "lucide-react";
 import { BaseDialog } from "@/components/base-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataColumn, type DataTableHandle, type DataTableSelection } from "@/components/data-table";
@@ -16,7 +16,6 @@ import { EntryFields } from "@/components/orders/entry/entry-fields";
 import { EntryPreviewDialog } from "@/components/orders/entry-preview-dialog";
 import { OrderAddUptime } from "@/components/orders/order-add-uptime";
 import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
-import { AiCopyButton, type AiTarget } from "@/components/ai-copy-button";
 import { Pagination } from "@/components/interior/pagination";
 import { createOrder, createOrderNote, deleteOrderNote, deleteOrders, loadOrders, updateOrderNote } from "@/lib/order-api";
 import { previewProcessCodes, processCodeMessage, processCodeRule, storedProcessCode } from "@/lib/process-codes";
@@ -26,6 +25,7 @@ import { AvatarGroup } from "@/components/ui/avatar-group";
 import { CommentThread, type CommentThreadEvent, type ThreadComment } from "@/components/arc/comment-thread/comment-thread";
 import type { OrderNote } from "@/types/order-notes";
 import type { OrderAddFailure } from "@/types/orders";
+import { GlowCloud } from "./Pets";
 
 function noteAvatar(name: string) {
   return "https://api.dicebear.com/10.x/lorelei/svg?seed=" + name;
@@ -69,11 +69,6 @@ function notesFromComments(comments: ThreadComment[], previous: OrderNote[]) {
 }
 
 const PAGE_SIZES = [50, 100, 200, 300] as const;
-
-const EXPORT_TARGETS: AiTarget[] = [
-  { id: "csv", label: "CSV", icon: <FileTextIcon />, action: () => { } },
-  { id: "excel", label: "Excel", icon: <FileSpreadsheetIcon />, action: () => { } },
-];
 
 const fieldClass = "h-10 rounded-lg border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] shadow-none md:text-[13px]";
 
@@ -467,18 +462,8 @@ export function OrderEntryView({
               </FilterGroup>
 
               {orderRows.length > 0 ? (
-                <section className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border border-[#e6e6e6] bg-white p-3">
-                  <p className="text-[13px] font-medium text-[#171717]">Hành động</p>
-                  <AiCopyButton
-                    value=""
-                    label="Xuất dữ liệu"
-                    icon={<DownloadIcon />}
-                    primaryCopies={false}
-                    variant="outline"
-                    size="lg"
-                    className="w-full rounded-lg border-[#e6e6e6] bg-white text-[#171717] shadow-none [&>button:first-child]:min-w-0 [&>button:first-child]:flex-1 [&>button:first-child]:justify-center"
-                    targets={EXPORT_TARGETS}
-                  />
+                <section className="flex min-h-0 flex-1 flex-col gap-2">
+                  <GlowCloud />
                 </section>
               ) : null}
 
