@@ -43,6 +43,11 @@ const nonEmptyRule: CodeRule = {
   accept: acceptNonEmptyCode,
 };
 
+const brandRule: CodeRule = {
+  message: "Tên thương hiệu không được để trống.",
+  accept: acceptNonEmptyCode,
+};
+
 const numberRule: CodeRule = {
   message: "Số không hợp lệ.",
   accept: acceptNumberCode,
@@ -66,6 +71,7 @@ const rulesByProcessId: Partial<Record<number, CodeRule>> = {
   14: pdRule,
   15: nonEmptyRule,
   16: coRule,
+  17: brandRule,
 };
 
 export function processCodeRule(processId: number) {
