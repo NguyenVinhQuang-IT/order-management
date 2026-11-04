@@ -107,7 +107,9 @@ function ComboboxContent({
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
-        className="isolate z-50"
+        data-slot="combobox-positioner"
+        className="isolate z-[100] pointer-events-auto"
+        style={{ zIndex: 100, pointerEvents: "auto" }}
       >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"

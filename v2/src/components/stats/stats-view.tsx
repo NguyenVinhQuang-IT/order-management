@@ -1,32 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { DonutChart } from "@/components/arc/donut-chart/donut-chart";
 import { Drawer, DrawerContent, DrawerTrigger } from "@/components/arc/drawer/drawer";
 import { StackedBarChart, type StackRow } from "@/components/stats/stacked-bar-chart";
-
-const PROCESSES = [
-  "Xếp bản nhận đơn",
-  "Kiểm đơn với mẫu",
-  "Phân hình thể màu, phân số lượng tem chuyển in",
-  "Lưu thông số sản phẩm",
-  "Sắp xếp seka",
-  "Làm đơn",
-  "Kiểm đơn",
-  "Gửi layout đơn sản xuất",
-  "Làm file bản nhựa",
-  "Làm layout",
-  "Làm đơn mẫu",
-  "Bù đơn",
-  "Vẽ, cắt hình giày",
-  "Lưu macro",
-  "Upload hình giày lên hệ thống",
-  "Viết code",
-  "Lưu size đối chiếu",
-  "Lưu BTW",
-  "Đơn lỗi",
-];
+import { CardFilterField } from "@/components/card-filter-field";
+import { ProcessFilterField } from "@/components/process-filter-field";
+import { Button } from "@/components/ui/button";
+import type { StatsViewProps } from "@/types/stats-view";
 
 const controlClass =
   "w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -119,21 +101,28 @@ const EMPLOYEE_TABLE = CARD_GROUPS.map((id, index) => ({
   seconds: EMPLOYEE_SECONDS[index] ?? 0,
 })).sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
 
-export function StatsView() {
+export function StatsView({ cards, processes }: StatsViewProps) {
   const [query, setQuery] = useState("");
-  const [process, setProcess] = useState("");
+  const [processIds, setProcessIds] = useState<string[]>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [cardIds, setCardIds] = useState<string[]>([]);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [barGroup, setBarGroup] = useState<"day" | "card">("day");
   const [tableGroup, setTableGroup] = useState<"employee" | "process">("employee");
   const barRows = barGroup === "day" ? BARS_BY_DAY : BARS_BY_CARD;
   const tableRows = tableGroup === "employee" ? EMPLOYEE_TABLE : PROCESS_TABLE;
   const nameHeader = tableGroup === "employee" ? "Nhân viên" : "Công đoạn";
 
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFilterOpen(false);
+  }
+
   return (
     <main className="mx-auto flex h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-y-auto px-4 pt-1 pb-4 md:px-5">
         <div className="shrink-0">
-          <Drawer>
+          <Drawer open={filterOpen} onOpenChange={setFilterOpen}>
             <DrawerTrigger asChild>
               <button
                 type="button"
@@ -144,26 +133,21 @@ export function StatsView() {
               </button>
             </DrawerTrigger>
             <DrawerContent title="Bộ lọc" description="Lọc đơn hàng trong thống kê." side="right">
-              <div className="flex flex-col gap-4">
+              <form className="flex flex-col gap-4" onSubmit={applyFilters}>
                 <label className="flex flex-col gap-2">
-                  <span className="text-[13px] font-medium">Tìm kiếm</span>
+                  <span className="text-[13px] font-medium">Mã</span>
                   <textarea
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder={"Mã CO, mã PD, mã NV, ghi chú\nMỗi dòng một mã"}
+                    placeholder={"Mỗi dòng một mã"}
+                    aria-label="Lọc theo mã"
                     spellCheck={false}
                     rows={8}
                     className={`${controlClass} min-h-48 resize-none py-2`}
                   />
                 </label>
-                <FilterSelect label="Công đoạn" value={process} onChange={setProcess}>
-                  <option value="">Tất cả</option>
-                  {PROCESSES.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </FilterSelect>
+                <CardFilterField cards={cards} value={cardIds} onValueChange={setCardIds} />
+                <ProcessFilterField processes={processes} value={processIds} onValueChange={setProcessIds} />
                 <label className="flex flex-col gap-2">
                   <span className="text-[13px] font-medium">Từ ngày</span>
                   <input
@@ -184,7 +168,10 @@ export function StatsView() {
                     className={`${controlClass} h-10`}
                   />
                 </label>
-              </div>
+                <Button type="submit" className="sticky bottom-0 h-10 w-full shadow-none">
+                  Lọc
+                </Button>
+              </form>
             </DrawerContent>
           </Drawer>
         </div>
@@ -337,27 +324,4 @@ function spread(total: number, count: number, salt: number) {
   return values;
 }
 
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex flex-col gap-2">
-      <span className="text-[13px] fo nt-medium">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${controlClass} h-10`}
-      >
-        {children}
-      </select>
-    </label>
-  );
-}
+

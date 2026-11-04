@@ -1,5 +1,6 @@
 import { StatsView } from "@/components/stats/stats-view";
-import { getEmployee } from "@/lib/employees";
+import { getEmployee, listEmployees } from "@/lib/employees";
+import { listProcesses } from "@/lib/processes";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
 import { verifySession } from "@/lib/session-token";
 import type { Metadata } from "next";
@@ -13,7 +14,19 @@ export const metadata: Metadata = {
 export default async function DashboardPage() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;
-  const employee = session ? await getEmployee(session.id) : null;
+  const [employees, processes, employee] = await Promise.all([
+    listEmployees(),
+    listProcesses(),
+    session ? getEmployee(session.id) : null,
+  ]);
   if (!employee) redirect("/login");
-  return <StatsView />;
+  return (
+    <StatsView
+      cards={employees.map((item) => ({
+        id: String(item.id),
+        name: item.name,
+      }))}
+      processes={processes}
+    />
+  );
 }

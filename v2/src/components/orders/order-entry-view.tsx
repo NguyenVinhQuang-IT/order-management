@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ProcessChipRail } from "@/components/orders/process-chip-rail";
 import { cn } from "@/lib/utils";
 import type { OrderEntryViewProps, OrderProcessOption, OrderRow } from "@/types/order-entry-view";
-import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxClear, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor, } from "@/components/ui/combobox";
+import { CardFilterField } from "@/components/card-filter-field";
 import { EntryFields } from "@/components/orders/entry/entry-fields";
 import { EntryPreviewDialog } from "@/components/orders/entry-preview-dialog";
 import { OrderAddUptime } from "@/components/orders/order-add-uptime";
@@ -101,11 +101,6 @@ export function OrderEntryView({
   canManage,
   accountId,
 }: OrderEntryViewProps) {
-  function cardLabel(id: string) {
-    const employee = cards.find((item) => item.id === id);
-    return employee ? `${employee.id} ${employee.name}` : id;
-  }
-
   function canChangeOrder(row: OrderRow) {
     return canManage || (accountId != null && row.employeeId === accountId);
   }
@@ -116,7 +111,6 @@ export function OrderEntryView({
   const [to, setTo] = useState("");
   const [cardIds, setCardIds] = useState<string[]>([]);
   const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(50);
-  const cardAnchor = useComboboxAnchor();
   const tableRef = useRef<DataTableHandle<OrderRow>>(null);
   const [selectionSummary, setSelectionSummary] = useState<DataTableSelection | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
@@ -403,47 +397,7 @@ export function OrderEntryView({
                 </FilterGroup>
               </div>
 
-              <FilterGroup label="Số thẻ">
-                <Combobox
-                  items={cards.map((card) => card.id)}
-                  multiple
-                  value={cardIds}
-                  onValueChange={setCardIds}
-                  itemToStringLabel={cardLabel}
-                >
-                  <ComboboxChips
-                    ref={cardAnchor}
-                    className="w-full min-h-10 border-[#e6e6e6] bg-white pr-1"
-                  >
-                    <ComboboxValue>
-                      {cardIds.map((id) => (
-                        <ComboboxChip key={id} className="tabular-nums">
-                          {id}
-                        </ComboboxChip>
-                      ))}
-                    </ComboboxValue>
-                    <ComboboxChipsInput
-                      placeholder={cardIds.length ? "" : "Chọn số thẻ"}
-                      aria-label="Lọc theo số thẻ"
-                    />
-                    <ComboboxClear aria-label="Xóa số thẻ đã chọn" />
-                  </ComboboxChips>
-                  <ComboboxContent anchor={cardAnchor}>
-                    <ComboboxEmpty>Không có số thẻ khớp.</ComboboxEmpty>
-                    <ComboboxList>
-                      {(id: string) => {
-                        const employee = cards.find((item) => item.id === id);
-                        return (
-                          <ComboboxItem key={id} value={id}>
-                            <span className="font-medium tabular-nums">{id}</span>
-                            <span className="text-[#737373]">{employee?.name}</span>
-                          </ComboboxItem>
-                        );
-                      }}
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
-              </FilterGroup>
+              <CardFilterField cards={cards} value={cardIds} onValueChange={setCardIds} />
 
               <FilterGroup label="Số lượng">
                 <LiquidTabs

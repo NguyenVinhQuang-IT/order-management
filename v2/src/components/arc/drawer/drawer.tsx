@@ -22,6 +22,13 @@ export function useDrawerItem<T>(item: T | null | undefined): T | null | undefin
 /** Mirrors the open state so the panel can stay mounted while it slides out, retarget mid-flight, and close itself after a drag. */
 const DrawerContext = createContext<{ open: boolean; flung: boolean; setOpen: (open: boolean) => void; fling: () => void; openedAt: RefObject<number> } | null>(null);
 
+function keepComboboxList(event: { preventDefault: () => void; target: EventTarget | null; detail?: { originalEvent?: Event } }) {
+  const raw = event.detail?.originalEvent?.target ?? event.target;
+  if (raw instanceof Element && raw.closest("[data-slot='combobox-content'], [data-slot='combobox-positioner']")) {
+    event.preventDefault();
+  }
+}
+
 export function Drawer({ open: openProp, defaultOpen = false, onOpenChange, ...props }: ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) {
   const [uncontrolled, setUncontrolled] = useState(defaultOpen);
   // A drag that dismisses the panel hands its velocity to the exit spring; every other close uses the shorter tween.
@@ -146,7 +153,7 @@ export function DrawerContent({
     return (
       <DialogPrimitive.Portal container={container}>
         <DialogPrimitive.Overlay className={`${styles.overlay} ${styles.keyframes}`} data-contained={container ? "" : undefined} />
-        <DialogPrimitive.Content {...props} onInteractOutside={onInteractOutside} data-side={side} data-contained={container ? "" : undefined} className={`${classes} ${styles.keyframes}`}>{inner}</DialogPrimitive.Content>
+        <DialogPrimitive.Content {...props} onInteractOutside={(event) => { keepComboboxList(event); onInteractOutside?.(event); }} data-side={side} data-contained={container ? "" : undefined} className={`${classes} ${styles.keyframes}`}>{inner}</DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     );
   }
@@ -171,6 +178,7 @@ export function DrawerContent({
             asChild
             forceMount
             onInteractOutside={(event) => {
+              keepComboboxList(event);
               onInteractOutside?.(event);
               const stamp = event.detail.originalEvent?.timeStamp;
               if (stamp != null && stamp < drawer.openedAt.current) event.preventDefault();
