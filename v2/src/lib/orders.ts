@@ -43,15 +43,7 @@ function orderFilters(input: OrderListQuery) {
     .map((term) => term.trim())
     .filter(Boolean);
   if (terms.length > 0) {
-    const matches = terms.map((term) => {
-      const pattern = likePattern(term);
-      return or(
-        sql`${ordersTable.code} ilike ${pattern} escape '\\'`,
-        sql`exists (select 1 from order_note where order_note.order_code = ${ordersTable.code} and order_note.process_id = ${ordersTable.processId} and order_note.is_deleted = false and order_note.body ilike ${pattern} escape '\\')`,
-        sql`${processTable.name} ilike ${pattern} escape '\\'`,
-        sql`cast(${ordersTable.employeeId} as text) ilike ${pattern} escape '\\'`,
-      );
-    });
+    const matches = terms.map((term) => sql`${ordersTable.code} ilike ${likePattern(term)} escape '\\'`);
     const combined = or(...matches);
     if (combined) filters.push(combined);
   }

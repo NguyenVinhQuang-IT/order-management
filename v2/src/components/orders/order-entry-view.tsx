@@ -369,7 +369,7 @@ export function OrderEntryView({
               <textarea
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={"Mỗi dòng một giá trị\nMã, số thẻ, ghi chú"}
+                placeholder={"Mỗi dòng một mã"}
                 spellCheck={false}
                 className="h-full min-h-0 flex-1 resize-none rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50"
               />
