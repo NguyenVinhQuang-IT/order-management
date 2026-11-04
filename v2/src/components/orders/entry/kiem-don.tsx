@@ -1,13 +1,38 @@
-import { CO_CODES_PLACEHOLDER, ListEntry, NoteEntry, SecondsEntry, TextEntry } from "./fields";
+import { CodeAddFields } from "@/components/orders/entry/code-add-fields";
+import { CO_CODES_PLACEHOLDER, NoteEntry, SecondsEntry, TextEntry } from "./fields";
 import type { EntryPanelProps } from "./types";
 
-export function KiemDonFields({ mode, code, note, seconds, onCode, onNote, onSeconds }: EntryPanelProps) {
+export function KiemDonFields({
+  mode,
+  code,
+  note,
+  seconds,
+  onCode,
+  onNote,
+  onSeconds,
+  addMethod,
+  onAddMethodChange,
+  processId,
+  onOrderAdded,
+}: EntryPanelProps) {
   return (
     <>
       {mode === "edit" ? (
         <TextEntry label="Mã CO" value={code} onChange={onCode} placeholder="CO26090405992" uppercase disabled />
       ) : (
-        <ListEntry label="Danh sách mã CO" value={code} onChange={onCode} placeholder={CO_CODES_PLACEHOLDER} uppercase />
+        <CodeAddFields
+          listLabel="Danh sách mã đơn"
+          listValue={code}
+          onListChange={onCode}
+          placeholder={CO_CODES_PLACEHOLDER}
+          scanPlaceholder="CO26090405992"
+          processId={processId ?? ""}
+          note={note}
+          onNote={onNote}
+          onAdded={onOrderAdded}
+          addMethod={addMethod}
+          onAddMethodChange={onAddMethodChange}
+        />
       )}
       {mode === "edit" ? <SecondsEntry value={seconds} onChange={onSeconds} /> : null}
       <NoteEntry value={note} onChange={onNote} />

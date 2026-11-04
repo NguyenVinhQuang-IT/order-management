@@ -62,6 +62,8 @@ const rulesByProcessId: Partial<Record<number, CodeRule>> = {
   3: coRule,
   4: numberRule,
   5: numberRule,
+  6: coRule,
+  7: coRule,
   8: coRule,
   9: coRule,
   10: soRule,
