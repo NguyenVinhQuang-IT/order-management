@@ -2,52 +2,18 @@
 
 import { useState, type FormEvent } from "react";
 import { SlidersHorizontalIcon } from "lucide-react";
+import { sileo, Toaster } from "sileo";
 import { DonutChart } from "@/components/arc/donut-chart/donut-chart";
 import { Drawer, DrawerContent, DrawerTrigger } from "@/components/arc/drawer/drawer";
 import { StackedBarChart, type StackRow } from "@/components/stats/stacked-bar-chart";
 import { CardFilterField } from "@/components/card-filter-field";
 import { ProcessFilterField } from "@/components/process-filter-field";
 import { Button } from "@/components/ui/button";
+import { loadStats } from "@/lib/stats-api";
 import type { StatsViewProps } from "@/types/stats-view";
 
 const controlClass =
   "w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
-
-const METRICS = [
-  { label: "Đơn đã nhập", value: "37.614" },
-  { label: "Mã CO", value: "12.758" },
-  { label: "Mã PD", value: "12.556" },
-  { label: "Mã SO", value: "—" },
-];
-
-const countFormat = new Intl.NumberFormat("vi-VN");
-
-function formatCount(value: number) {
-  return countFormat.format(value);
-}
-
-/** Placeholder shares. They sum to the “Đơn đã nhập” card and do not follow the filters yet. */
-const PROCESS_SHARES = [
-  { key: "lam-don", label: "Làm đơn", value: 8200, color: "#FF6384" },
-  { key: "kiem-don", label: "Kiểm đơn", value: 7100, color: "#36A2EB" },
-  { key: "xep-ban-nhan-don", label: "Xếp bản nhận đơn", value: 5400, color: "#FFCE56" },
-  { key: "lam-layout", label: "Làm layout", value: 3100, color: "#4BC0C0" },
-  { key: "kiem-don-voi-mau", label: "Kiểm đơn với mẫu", value: 2400, color: "#9966FF" },
-  { key: "lam-don-mau", label: "Làm đơn mẫu", value: 1800, color: "#FF9F40" },
-  { key: "bu-don", label: "Bù đơn", value: 1500, color: "#2ECC71" },
-  { key: "gui-layout-don-san-xuat", label: "Gửi layout đơn sản xuất", value: 1400, color: "#E74C3C" },
-  { key: "lam-file-ban-nhua", label: "Làm file bản nhựa", value: 1200, color: "#5DADE2" },
-  { key: "phan-hinh-the-mau-tem-chuyen-in", label: "Phân hình thể màu, phân số lượng tem chuyển in", value: 1100, color: "#F39C12" },
-  { key: "sap-xep-seka", label: "Sắp xếp seka", value: 980, color: "#1ABC9C" },
-  { key: "luu-thong-so-san-pham", label: "Lưu thông số sản phẩm", value: 860, color: "#C39BD3" },
-  { key: "ve-cat-hinh-giay", label: "Vẽ, cắt hình giày", value: 720, color: "#F1948A" },
-  { key: "luu-macro", label: "Lưu macro", value: 540, color: "#48C9B0" },
-  { key: "upload-hinh-giay", label: "Upload hình giày lên hệ thống", value: 430, color: "#F7DC6F" },
-  { key: "viet-code", label: "Viết code", value: 380, color: "#AF7AC5" },
-  { key: "luu-size-doi-chieu", label: "Lưu size đối chiếu", value: 250, color: "#85C1E9" },
-  { key: "luu-btw", label: "Lưu BTW", value: 180, color: "#E59866" },
-  { key: "don-loi", label: "Đơn lỗi", value: 74, color: "#7DCEA0" },
-];
 
 const CHART_JS_COLORS = [
   "#FF6384",
@@ -71,56 +37,113 @@ const CHART_JS_COLORS = [
   "#7DCEA0",
 ];
 
-const BAR_SERIES = PROCESS_SHARES.map((item, index) => ({
-  ...item,
-  color: CHART_JS_COLORS[index] ?? "#C9CBCF",
-}));
+const countFormat = new Intl.NumberFormat("vi-VN");
 
-const CARD_GROUPS = ["169", "315", "1141", "1326", "1416", "1701", "1964", "2032", "2730", "3415"];
+function formatCount(value: number) {
+  return countFormat.format(value);
+}
 
-const BARS_BY_DAY = buildBars(recentDayLabels(14), PROCESS_SHARES);
-const BARS_BY_CARD = buildBars(
-  CARD_GROUPS.map((id) => ({ id, label: id })),
-  PROCESS_SHARES,
-);
+function positiveIds(values: string[]) {
+  const seen = new Set<number>();
+  for (const value of values) {
+    const id = Number(value);
+    if (Number.isInteger(id) && id > 0) seen.add(id);
+  }
+  return [...seen];
+}
 
-const PROCESS_TABLE = PROCESS_SHARES.map((item, index) => ({
-  id: item.key,
-  label: item.label,
-  count: item.value,
-  seconds: item.value * (20 + (index % 4) * 10),
-}));
-const TABLE_ORDER_TOTAL = PROCESS_TABLE.reduce((sum, row) => sum + row.count, 0);
-const TABLE_SECOND_TOTAL = PROCESS_TABLE.reduce((sum, row) => sum + row.seconds, 0);
-const EMPLOYEE_COUNTS = spread(TABLE_ORDER_TOTAL, CARD_GROUPS.length, 2);
-const EMPLOYEE_SECONDS = spread(TABLE_SECOND_TOTAL, CARD_GROUPS.length, 3);
-const EMPLOYEE_TABLE = CARD_GROUPS.map((id, index) => ({
-  id,
-  label: id,
-  count: EMPLOYEE_COUNTS[index] ?? 0,
-  seconds: EMPLOYEE_SECONDS[index] ?? 0,
-})).sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
-
-export function StatsView({ cards, processes }: StatsViewProps) {
+export function StatsView({ cards, processes, initial }: StatsViewProps) {
   const [query, setQuery] = useState("");
   const [processIds, setProcessIds] = useState<string[]>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [cardIds, setCardIds] = useState<string[]>([]);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [stats, setStats] = useState(initial);
   const [barGroup, setBarGroup] = useState<"day" | "card">("day");
   const [tableGroup, setTableGroup] = useState<"employee" | "process">("employee");
-  const barRows = barGroup === "day" ? BARS_BY_DAY : BARS_BY_CARD;
-  const tableRows = tableGroup === "employee" ? EMPLOYEE_TABLE : PROCESS_TABLE;
-  const nameHeader = tableGroup === "employee" ? "Nhân viên" : "Công đoạn";
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
+  const series = processes.map((item, index) => ({
+    key: item.id,
+    label: item.name,
+    color: CHART_JS_COLORS[index % CHART_JS_COLORS.length] ?? "#C9CBCF",
+  }));
+  const colorByProcess = new Map(series.map((item) => [item.key, item.color]));
+  const donut = stats.processes
+    .filter((item) => item.count > 0)
+    .map((item) => ({
+      key: item.id,
+      label: item.label,
+      value: item.count,
+      color: colorByProcess.get(item.id),
+    }));
+  const dayRows: StackRow[] = stats.days.map((day) => ({
+    id: day.id,
+    label: day.label,
+    parts: day.byProcess.map((part) => ({ key: part.id, value: part.count })),
+  }));
+  const cardRows: StackRow[] = stats.employees.map((employee) => ({
+    id: employee.id,
+    label: employee.id,
+    parts: employee.byProcess.map((part) => ({ key: part.id, value: part.count })),
+  }));
+  const barRows = barGroup === "day" ? dayRows : cardRows;
+  const tableRows =
+    tableGroup === "employee"
+      ? stats.employees.map((row) => ({
+          id: row.id,
+          label: `${row.id} ${row.name}`.trim(),
+          count: row.count,
+          seconds: row.seconds,
+        }))
+      : stats.processes.map((row) => ({
+          id: row.id,
+          label: row.label,
+          count: row.count,
+          seconds: row.seconds,
+        }));
+  const orderTotal = tableRows.reduce((sum, row) => sum + row.count, 0);
+  const secondTotal = tableRows.reduce((sum, row) => sum + row.seconds, 0);
+  const nameHeader = tableGroup === "employee" ? "Nhân viên" : "Công đoạn";
+  const metrics = [
+    { label: "Đơn đã nhập", value: formatCount(stats.total) },
+    { label: "Mã CO", value: formatCount(stats.coCodes) },
+    { label: "Mã PD", value: formatCount(stats.pdCodes) },
+    { label: "Mã SO", value: formatCount(stats.soCodes) },
+  ];
+
+  async function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFilterOpen(false);
+    if (pending) return;
+    setPending(true);
+    try {
+      const next = await loadStats({
+        query,
+        processIds: positiveIds(processIds),
+        employeeIds: positiveIds(cardIds),
+        from,
+        to,
+      });
+      setStats(next);
+      setFilterOpen(false);
+    } catch (error) {
+      sileo.error({
+        title: "Không lọc được",
+        description: error instanceof Error ? error.message : "Có lỗi xảy ra",
+      });
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-y-auto px-4 pt-1 pb-4 md:px-5">
+    <>
+      <Toaster position="top-center" theme="light" options={{ duration: 3000 }} />
+      <main
+        aria-busy={pending}
+        className="mx-auto flex h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-y-auto px-4 pt-1 pb-4 md:px-5"
+      >
         <div className="shrink-0">
           <Drawer open={filterOpen} onOpenChange={setFilterOpen}>
             <DrawerTrigger asChild>
@@ -168,8 +191,8 @@ export function StatsView({ cards, processes }: StatsViewProps) {
                     className={`${controlClass} h-10`}
                   />
                 </label>
-                <Button type="submit" className="sticky bottom-0 h-10 w-full shadow-none">
-                  Lọc
+                <Button type="submit" disabled={pending} className="sticky bottom-0 h-10 w-full shadow-none">
+                  {pending ? "Đang lọc" : "Lọc"}
                 </Button>
               </form>
             </DrawerContent>
@@ -177,24 +200,19 @@ export function StatsView({ cards, processes }: StatsViewProps) {
         </div>
 
         <section
-          className="mt-4 shrink-0 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className={`mt-4 shrink-0 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 ${pending ? "opacity-60" : ""}`}
           aria-label="Chỉ số"
         >
-          {METRICS.map((item) => (
-            <article
-              key={item.label}
-              className="rounded-2xl border border-[#e6e6e6] bg-white px-5 py-4"
-            >
+          {metrics.map((item) => (
+            <article key={item.label} className="rounded-2xl border border-[#e6e6e6] bg-white px-5 py-4">
               <p className="text-[13px] text-[#737373]">{item.label}</p>
-              <p className="mt-3 text-[40px] leading-none font-semibold tracking-tight tabular-nums">
-                {item.value}
-              </p>
+              <p className="mt-3 text-[40px] leading-none font-semibold tracking-tight tabular-nums">{item.value}</p>
             </article>
           ))}
         </section>
 
         <section
-          className="mt-4 grid shrink-0 grid-cols-1 gap-4 desk:h-[40rem] desk:grid-cols-3"
+          className={`mt-4 grid shrink-0 grid-cols-1 gap-4 desk:h-[40rem] desk:grid-cols-3 ${pending ? "opacity-60" : ""}`}
           aria-label="Biểu đồ"
         >
           <article className="flex h-[28rem] min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3 desk:h-full">
@@ -209,8 +227,8 @@ export function StatsView({ cards, processes }: StatsViewProps) {
                   emptyLabel="Chưa có dữ liệu"
                   formatValue={formatCount}
                   groupBelow={0}
-                  maxSegments={PROCESS_SHARES.length + 1}
-                  data={PROCESS_SHARES}
+                  maxSegments={donut.length + 1}
+                  data={donut}
                 />
               </div>
             </div>
@@ -229,20 +247,30 @@ export function StatsView({ cards, processes }: StatsViewProps) {
               </select>
             </div>
             <div className="relative mt-3 min-h-0 flex-1">
-              <div className="absolute inset-0">
-                <StackedBarChart
-                  rows={barRows}
-                  series={BAR_SERIES}
-                  label={barGroup === "day" ? "Tổng đơn theo ngày, xếp chồng theo công đoạn" : "Tổng đơn theo số thẻ, xếp chồng theo công đoạn"}
-                  formatValue={formatCount}
-                />
-              </div>
+              {barRows.length === 0 ? (
+                <p className="absolute inset-0 flex items-center justify-center text-[13px] text-[#737373]">
+                  Chưa có đơn hàng.
+                </p>
+              ) : (
+                <div className="absolute inset-0">
+                  <StackedBarChart
+                    rows={barRows}
+                    series={series}
+                    label={
+                      barGroup === "day"
+                        ? "Tổng đơn theo ngày, xếp chồng theo công đoạn"
+                        : "Tổng đơn theo số thẻ, xếp chồng theo công đoạn"
+                    }
+                    formatValue={formatCount}
+                  />
+                </div>
+              )}
             </div>
           </article>
         </section>
 
         <section
-          className="mt-4 shrink-0 rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3"
+          className={`mt-4 shrink-0 rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3 ${pending ? "opacity-60" : ""}`}
           aria-label="Bảng thống kê"
         >
           <div className="flex shrink-0 items-center justify-between gap-3">
@@ -267,61 +295,33 @@ export function StatsView({ cards, processes }: StatsViewProps) {
                 </tr>
               </thead>
               <tbody>
-                {tableRows.map((row) => (
-                  <tr key={row.id} className="border-b border-[#f3f3f3]">
-                    <td className="py-2 pr-3 text-[#171717]">{row.label}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-[#171717]">{formatCount(row.count)}</td>
-                    <td className="py-2 pl-3 text-right tabular-nums text-[#171717]">{formatCount(row.seconds)}</td>
+                {tableRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="py-6 text-center text-[#737373]">
+                      Chưa có đơn hàng.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  tableRows.map((row) => (
+                    <tr key={row.id} className="border-b border-[#f3f3f3]">
+                      <td className="py-2 pr-3 text-[#171717]">{row.label}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-[#171717]">{formatCount(row.count)}</td>
+                      <td className="py-2 pl-3 text-right tabular-nums text-[#171717]">{formatCount(row.seconds)}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
               <tfoot className="sticky bottom-0 bg-white">
                 <tr className="border-t border-[#e6e6e6] font-semibold text-[#171717]">
                   <td className="py-2 pr-3">Tổng</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatCount(TABLE_ORDER_TOTAL)}</td>
-                  <td className="py-2 pl-3 text-right tabular-nums">{formatCount(TABLE_SECOND_TOTAL)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatCount(orderTotal)}</td>
+                  <td className="py-2 pl-3 text-right tabular-nums">{formatCount(secondTotal)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
         </section>
       </main>
+    </>
   );
 }
-
-function recentDayLabels(count: number) {
-  const end = new Date(2026, 9, 12);
-  return Array.from({ length: count }, (_, index) => {
-    const date = new Date(end);
-    date.setDate(end.getDate() - (count - 1 - index));
-    const day = String(date.getDate()).padStart(2, "0");
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    return { id: `${date.getFullYear()}-${month}-${day}`, label: `${day}/${month}` };
-  });
-}
-
-function buildBars(
-  groups: { id: string; label: string }[],
-  series: { key: string; value: number }[],
-): StackRow[] {
-  const columns = series.map((item, seriesIndex) => spread(item.value, groups.length, seriesIndex + 1));
-  return groups.map((group, groupIndex) => ({
-    id: group.id,
-    label: group.label,
-    parts: series.map((item, seriesIndex) => ({
-      key: item.key,
-      value: columns[seriesIndex][groupIndex],
-    })),
-  }));
-}
-
-function spread(total: number, count: number, salt: number) {
-  const weights = Array.from({ length: count }, (_, index) => 1 + ((index * 3 + salt * 5) % 7));
-  const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
-  const values = weights.map((weight) => Math.floor((total * weight) / weightSum));
-  let rest = total - values.reduce((sum, value) => sum + value, 0);
-  for (let index = 0; rest > 0; index += 1, rest -= 1) values[index % count] += 1;
-  return values;
-}
-
-
