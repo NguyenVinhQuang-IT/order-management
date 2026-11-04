@@ -198,7 +198,7 @@ const aiCopyButtonVariants = cva(
 
 interface AiCopyButtonProps
   extends Omit<React.ComponentProps<"div">, "children">,
-    VariantProps<typeof aiCopyButtonVariants> {
+  VariantProps<typeof aiCopyButtonVariants> {
   /** The string content to copy or send to AI targets. */
   value: string
   /** Primary button label. Defaults to "Copy". */
@@ -311,11 +311,12 @@ function AiCopyButton({
 
       {/* Dropdown trigger */}
       <DropdownMenu.Root>
+        {/* @ts-ignore */}
         <DropdownMenu.Trigger render={<button type="button" className={cn(
-                            "inline-flex h-full items-center justify-center rounded-r-md outline-none transition-colors",
-                            "hover:bg-black/5 dark:hover:bg-white/5",
-                            s.trigger
-                          )} aria-label="More options" />}><ChevronDown /></DropdownMenu.Trigger>
+          "inline-flex h-full items-center justify-center rounded-r-md outline-none transition-colors",
+          "hover:bg-black/5 dark:hover:bg-white/5",
+          s.trigger
+        )} aria-label="More options" />}><ChevronDown /></DropdownMenu.Trigger>
 
         <DropdownMenu.Portal>
           <DropdownMenu.Content
