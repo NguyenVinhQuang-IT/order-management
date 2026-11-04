@@ -106,6 +106,7 @@ export function StatsView({ cards, processes, initial }: StatsViewProps) {
   const orderTotal = tableRows.reduce((sum, row) => sum + row.count, 0);
   const secondTotal = tableRows.reduce((sum, row) => sum + row.seconds, 0);
   const nameHeader = tableGroup === "employee" ? "Nhân viên" : "Công đoạn";
+  const hasDraft = query.trim() !== "" || processIds.length > 0 || cardIds.length > 0 || from !== "" || to !== "";
   const metrics = [
     { label: "Đơn đã nhập", value: formatCount(stats.total) },
     { label: "Mã CO", value: formatCount(stats.coCodes) },
@@ -135,6 +136,14 @@ export function StatsView({ cards, processes, initial }: StatsViewProps) {
     } finally {
       setPending(false);
     }
+  }
+
+  function clearFilters() {
+    setQuery("");
+    setProcessIds([]);
+    setCardIds([]);
+    setFrom("");
+    setTo("");
   }
 
   return (
@@ -191,9 +200,20 @@ export function StatsView({ cards, processes, initial }: StatsViewProps) {
                     className={`${controlClass} h-10`}
                   />
                 </label>
-                <Button type="submit" disabled={pending} className="sticky bottom-0 h-10 w-full shadow-none">
-                  {pending ? "Đang lọc" : "Lọc"}
-                </Button>
+                <div className="sticky bottom-0 flex gap-2 bg-white pt-2">
+                  <Button type="submit" disabled={pending} className="h-10 flex-1 shadow-none">
+                    {pending ? "Đang lọc" : "Lọc"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending || !hasDraft}
+                    onClick={clearFilters}
+                    className="h-10 flex-1 rounded-lg border-red-500 bg-white text-[13px] font-medium text-red-500 shadow-none hover:bg-red-50 hover:text-red-500 disabled:opacity-100"
+                  >
+                    Xóa bộ lọc
+                  </Button>
+                </div>
               </form>
             </DrawerContent>
           </Drawer>
