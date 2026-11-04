@@ -26,7 +26,7 @@ const navItems = [
   {
     label: <span className="flex items-center gap-2"><LayoutDashboard /><span>Thống kê</span></span>,
     href: "/dashboard",
-    managerOnly: true,
+    managerOnly: false,
   },
 ];
 

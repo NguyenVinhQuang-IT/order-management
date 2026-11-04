@@ -1,7 +1,9 @@
 import { StatsView } from "@/components/stats/stats-view";
-import { EmployeeError } from "@/lib/employees";
-import { requireManager } from "@/lib/require-manager";
+import { getEmployee } from "@/lib/employees";
+import { SESSION_COOKIE } from "@/lib/session-cookie";
+import { verifySession } from "@/lib/session-token";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
@@ -9,11 +11,9 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
-  try {
-    await requireManager();
-  } catch (error) {
-    if (error instanceof EmployeeError && error.status === 403) redirect("/");
-    redirect("/login");
-  }
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const session = token ? await verifySession(token) : null;
+  const employee = session ? await getEmployee(session.id) : null;
+  if (!employee) redirect("/login");
   return <StatsView />;
 }

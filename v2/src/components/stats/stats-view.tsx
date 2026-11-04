@@ -35,7 +35,7 @@ const METRICS = [
   { label: "Đơn đã nhập", value: "37.614" },
   { label: "Mã CO", value: "12.758" },
   { label: "Mã PD", value: "12.556" },
-  { label: "Tổng số giây", value: "—" },
+  { label: "Mã SO", value: "—" },
 ];
 
 const countFormat = new Intl.NumberFormat("vi-VN");
@@ -102,17 +102,36 @@ const BARS_BY_CARD = buildBars(
   PROCESS_SHARES,
 );
 
+const PROCESS_TABLE = PROCESS_SHARES.map((item, index) => ({
+  id: item.key,
+  label: item.label,
+  count: item.value,
+  seconds: item.value * (20 + (index % 4) * 10),
+}));
+const TABLE_ORDER_TOTAL = PROCESS_TABLE.reduce((sum, row) => sum + row.count, 0);
+const TABLE_SECOND_TOTAL = PROCESS_TABLE.reduce((sum, row) => sum + row.seconds, 0);
+const EMPLOYEE_COUNTS = spread(TABLE_ORDER_TOTAL, CARD_GROUPS.length, 2);
+const EMPLOYEE_SECONDS = spread(TABLE_SECOND_TOTAL, CARD_GROUPS.length, 3);
+const EMPLOYEE_TABLE = CARD_GROUPS.map((id, index) => ({
+  id,
+  label: id,
+  count: EMPLOYEE_COUNTS[index] ?? 0,
+  seconds: EMPLOYEE_SECONDS[index] ?? 0,
+})).sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+
 export function StatsView() {
   const [query, setQuery] = useState("");
   const [process, setProcess] = useState("");
-  const [kind, setKind] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [barGroup, setBarGroup] = useState<"day" | "card">("day");
+  const [tableGroup, setTableGroup] = useState<"employee" | "process">("employee");
   const barRows = barGroup === "day" ? BARS_BY_DAY : BARS_BY_CARD;
+  const tableRows = tableGroup === "employee" ? EMPLOYEE_TABLE : PROCESS_TABLE;
+  const nameHeader = tableGroup === "employee" ? "Nhân viên" : "Công đoạn";
 
   return (
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-hidden px-4 pt-1 pb-4 md:px-5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col overflow-y-auto px-4 pt-1 pb-4 md:px-5">
         <div className="shrink-0">
           <Drawer>
             <DrawerTrigger asChild>
@@ -144,11 +163,6 @@ export function StatsView() {
                       {item}
                     </option>
                   ))}
-                </FilterSelect>
-                <FilterSelect label="Loại mã" value={kind} onChange={setKind}>
-                  <option value="">Tất cả</option>
-                  <option value="CO">CO</option>
-                  <option value="PD">PD</option>
                 </FilterSelect>
                 <label className="flex flex-col gap-2">
                   <span className="text-[13px] font-medium">Từ ngày</span>
@@ -193,10 +207,10 @@ export function StatsView() {
         </section>
 
         <section
-          className="mt-4 grid min-h-0 flex-1 basis-0 grid-cols-1 grid-rows-1 gap-4 overflow-hidden desk:grid-cols-3"
+          className="mt-4 grid shrink-0 grid-cols-1 gap-4 desk:h-[40rem] desk:grid-cols-3"
           aria-label="Biểu đồ"
         >
-          <article className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3">
+          <article className="flex h-[28rem] min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3 desk:h-full">
             <h2 className="shrink-0 text-[13px] font-semibold text-[#171717]">Tỷ lệ theo công đoạn</h2>
             <div className="relative mt-3 min-h-0 flex-1">
               <div className="absolute inset-0">
@@ -214,7 +228,7 @@ export function StatsView() {
               </div>
             </div>
           </article>
-          <article className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3 desk:col-span-2">
+          <article className="flex h-[28rem] min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3 desk:col-span-2 desk:h-full">
             <div className="flex shrink-0 items-center justify-between gap-3">
               <h2 className="text-[13px] font-semibold text-[#171717]">Số đơn</h2>
               <select
@@ -238,6 +252,51 @@ export function StatsView() {
               </div>
             </div>
           </article>
+        </section>
+
+        <section
+          className="mt-4 shrink-0 rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3"
+          aria-label="Bảng thống kê"
+        >
+          <div className="flex shrink-0 items-center justify-between gap-3">
+            <h2 className="text-[13px] font-semibold text-[#171717]">Bảng kê</h2>
+            <select
+              value={tableGroup}
+              onChange={(event) => setTableGroup(event.target.value as "employee" | "process")}
+              aria-label="Nhóm bảng thống kê"
+              className="h-9 max-w-[16rem] rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-[13px] text-[#171717] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <option value="employee">Theo nhân viên</option>
+              <option value="process">Theo công đoạn</option>
+            </select>
+          </div>
+          <div className="mt-3">
+            <table className="w-full border-collapse text-left text-[13px]">
+              <thead className="sticky top-0 bg-white">
+                <tr className="border-b border-[#e6e6e6] text-[#737373]">
+                  <th className="py-2 pr-3 font-medium">{nameHeader}</th>
+                  <th className="px-3 py-2 text-right font-medium">Đơn</th>
+                  <th className="py-2 pl-3 text-right font-medium">Số giây</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((row) => (
+                  <tr key={row.id} className="border-b border-[#f3f3f3]">
+                    <td className="py-2 pr-3 text-[#171717]">{row.label}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-[#171717]">{formatCount(row.count)}</td>
+                    <td className="py-2 pl-3 text-right tabular-nums text-[#171717]">{formatCount(row.seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="sticky bottom-0 bg-white">
+                <tr className="border-t border-[#e6e6e6] font-semibold text-[#171717]">
+                  <td className="py-2 pr-3">Tổng</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{formatCount(TABLE_ORDER_TOTAL)}</td>
+                  <td className="py-2 pl-3 text-right tabular-nums">{formatCount(TABLE_SECOND_TOTAL)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </section>
       </main>
   );

@@ -1,7 +1,7 @@
 import { SESSION_COOKIE, verifySession } from "@/lib/session-token";
 import { NextResponse, type NextRequest } from "next/server";
 
-const MANAGER_PREFIXES = ["/employee", "/dashboard"];
+const MANAGER_PREFIXES = ["/employee"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
