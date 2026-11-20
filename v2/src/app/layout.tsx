@@ -1,3 +1,4 @@
+import { CryptoPolyfill } from "@/polyfills/crypto";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
@@ -23,6 +24,7 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <body className={`${inter.variable} font-sans antialiased`}>
+        <CryptoPolyfill />
         {children}
       </body>
     </html>

@@ -111,7 +111,7 @@ export function EmployeeDirectoryView({ employees }: EmployeeDirectoryViewProps)
       id: "name",
       header: "Tên",
       copyValue: (row) => row.name,
-      cell: (row) => <span className="text-[14px] text-[#171717] flex items-center gap-2"><img src={"https://api.dicebear.com/10.x/lorelei/svg?seed=" + row.name} width={50} /> {row.name}</span>,
+      cell: (row) => <span className="text-[14px] text-[#171717] flex items-center gap-2"><img src={"https://api.dicebear.com/10.x/gaze/svg?seed=" + row.name} width={50} /> {row.name}</span>,
     },
     {
       id: "code",

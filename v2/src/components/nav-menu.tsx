@@ -48,7 +48,7 @@ export default function NavBar({ account }: NavBarProps) {
       <div className="flex items-center gap-3">
         {account ? (
           <span className="flex items-center gap-2 py-1 pr-3 pl-1 border rounded-md">
-            <img src={"https://api.dicebear.com/10.x/lorelei/svg?seed=" + account.name} width={50} alt="" />
+            <img src={"https://api.dicebear.com/10.x/gaze/svg?seed=" + account.name} width={50} alt="" />
             <div className="flex flex-col">
               <span className="text-sm font-medium text-[#171717]">{account.name}</span>
               <span className="text-[0.7em] text-gray-500">{roleLabel(account.role)}</span>

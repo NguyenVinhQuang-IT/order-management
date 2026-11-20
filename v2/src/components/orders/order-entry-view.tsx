@@ -19,6 +19,7 @@ import { LiquidTabs } from "@/components/ovio/liquid-tabs/liquid-tabs";
 import { Pagination } from "@/components/interior/pagination";
 import { createOrder, createOrderNote, deleteOrderNote, deleteOrders, loadOrders, updateOrderNote } from "@/lib/order-api";
 import { previewProcessCodes, processCodeMessage, processCodeRule, storedProcessCode } from "@/lib/process-codes";
+import { randomId } from "@/polyfills/crypto";
 import { saveProcessSeconds } from "@/lib/process-api";
 import { sileo, Toaster } from "sileo";
 import { AvatarGroup } from "@/components/ui/avatar-group";
@@ -28,7 +29,7 @@ import type { OrderAddFailure } from "@/types/orders";
 import { GlowCloud } from "./Pets";
 
 function noteAvatar(name: string) {
-  return "https://api.dicebear.com/10.x/lorelei/svg?seed=" + name;
+  return "https://api.dicebear.com/10.x/gaze/svg?seed=" + name;
 }
 
 function noteAvatars(notes: OrderNote[]) {
@@ -120,7 +121,7 @@ export function OrderEntryView({
   const [addFailures, setAddFailures] = useState<OrderAddFailure[] | null>(null);
 
   function startAdd(nextCodes: string[], processId: number, note: string) {
-    const runId = crypto.randomUUID();
+    const runId = randomId();
     let barsId = "";
     // sileo.promise luôn gắn state "loading" cho tới khi promise xong, và
     // toast loading không nở description. Bar nằm ở toast info để mở ngay.
