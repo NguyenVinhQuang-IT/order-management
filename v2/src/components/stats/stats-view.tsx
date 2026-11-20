@@ -35,6 +35,7 @@ const CHART_JS_COLORS = [
   "#85C1E9",
   "#E59866",
   "#7DCEA0",
+  "#D35400",
 ];
 
 const countFormat = new Intl.NumberFormat("vi-VN");

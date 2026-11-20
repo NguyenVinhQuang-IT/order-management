@@ -7,6 +7,7 @@ import { LamDonFields } from "./lam-don";
 import { LamDonMauFields } from "./lam-don-mau";
 import { LamFileBanNhuaFields } from "./lam-file-ban-nhua";
 import { LamLayoutFields } from "./lam-layout";
+import { NhanDonLayoutFields } from "./nhan-don-layout";
 import { LuuBtwFields } from "./luu-btw";
 import { LuuMacroFields } from "./luu-macro";
 import { LuuSizeDoiChieuFields } from "./luu-size-doi-chieu";
@@ -39,6 +40,7 @@ const PANELS: Partial<Record<number, (props: EntryPanelProps) => React.ReactNode
   17: LuuSizeDoiChieuFields,
   18: LuuBtwFields,
   19: DonLoiFields,
+  20: NhanDonLayoutFields,
 };
 
 export function EntryFields({ processId, ...props }: EntryPanelProps & { processId: string }) {
